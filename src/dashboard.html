@@ -1,0 +1,2061 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Markets</title>
+<style>
+/* Glassy Spatial · variante B « Graphite CRM » adaptée à la Bourse.
+   Scène graphite fixe (halos violet et bleu) → un seul panneau de verre → cartes semi-opaques sans backdrop-filter.
+   Surfaces en backdrop-filter : le panneau, et la fiche détail quand elle est ouverte. */
+:root {
+  color-scheme: dark;
+  --font: "Adwaita Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --ink: #f3f3f5;
+  --ink-2: rgba(243, 243, 245, .66);
+  --ink-3: rgba(243, 243, 245, .44);
+  --hair: rgba(255, 255, 255, .075);
+
+  --glass: rgba(33, 32, 39, .58);
+  --sheet: rgba(29, 28, 36, .80);
+  --card: rgba(255, 255, 255, .055);
+  --card-hover: rgba(255, 255, 255, .085);
+  --inset: rgba(255, 255, 255, .04);
+  --well: rgba(0, 0, 0, .18);
+  --edge: rgba(255, 255, 255, .10);
+  --edge-hi: rgba(255, 255, 255, .15);
+  --sheen: rgba(255, 255, 255, .055);
+  --shadow-c: rgba(0, 0, 0, .55);
+  --blur: 34px;
+
+  --accent: #b14dff;
+  --accent-ink: #dcb4ff;
+  --accent-soft: rgba(177, 77, 255, .16);
+  --accent-line: rgba(177, 77, 255, .42);
+  --pos: #34d399;
+  --pos-soft: rgba(52, 211, 153, .13);
+  --neg: #f87171;
+  --neg-soft: rgba(248, 113, 113, .13);
+  --warn: #fbbf24;
+  --info: #60a5fa;
+  --tip: rgba(21, 20, 27, .95);
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: #19181d;
+  color: var(--ink);
+  font: 14px/1.45 var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; }
+h1, h2, h3, p { margin: 0; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Scène ─────────────────────────────── */
+.scene {
+  position: fixed; inset: -90px; z-index: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(70% 45% at 50% 112%, rgba(0, 0, 0, .5), transparent 70%),
+    linear-gradient(180deg, #48484e 0%, #37373d 36%, #2a2a2f 66%, #1d1d21 100%);
+  filter: blur(14px) saturate(1.05);
+}
+.scene i { position: absolute; display: block; border-radius: 50%; }
+.scene .hv { left: -10vw; top: -18vh; width: 72vw; height: 72vw;
+  background: radial-gradient(closest-side, rgba(177, 77, 255, .62), rgba(150, 60, 240, .22) 50%, transparent 74%); }
+.scene .hb { right: -16vw; bottom: -34vh; width: 70vw; height: 70vw;
+  background: radial-gradient(closest-side, rgba(59, 130, 246, .50), rgba(59, 130, 246, .16) 52%, transparent 75%); }
+.scene .hm { left: 40vw; top: 26vh; width: 38vw; height: 38vw;
+  background: radial-gradient(closest-side, rgba(217, 70, 239, .15), transparent 72%); }
+.scene .fl { left: 0; right: 0; bottom: 0; height: 32%; border-radius: 0; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .35)); }
+.grain {
+  position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .55;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .045 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* ── Panneau de verre ──────────────────── */
+.app { position: relative; z-index: 1; height: 100vh; height: 100dvh; padding: 14px; display: flex; }
+.panel {
+  position: relative; flex: 1; min-width: 0; min-height: 0;
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr);
+  border-radius: 30px; overflow: hidden;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(160%);
+  backdrop-filter: blur(var(--blur)) saturate(160%);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 40px 90px -40px var(--shadow-c), 0 2px 6px -2px var(--shadow-c);
+}
+.panel::before, .sheet::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(140deg, var(--sheen), transparent 38%);
+}
+.panel > * { position: relative; z-index: 1; }
+
+/* En-tête : marque, onglets texte, statut */
+.phead { display: flex; align-items: center; gap: 18px; padding: 12px 16px 0 18px; min-height: 62px; -webkit-user-select: none; user-select: none; }
+.brand { display: flex; align-items: center; gap: 11px; flex: none; }
+.mark {
+  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: #fff;
+  background: radial-gradient(120% 90% at 30% 12%, rgba(255, 255, 255, .5), transparent 46%), linear-gradient(155deg, #c77dff, #7c2fe0 60%, #4c1d95);
+  box-shadow: inset 0 -5px 10px rgba(0, 0, 0, .25), inset 0 1.5px 1px rgba(255, 255, 255, .45), 0 10px 22px -8px rgba(177, 77, 255, .7);
+}
+.brand-t b { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.01em; line-height: 1.15; }
+.brand-t small { display: block; font-size: 11.5px; color: var(--ink-3); }
+.tabs { position: relative; display: flex; align-items: center; gap: 2px; margin-left: 10px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative; height: 44px; padding: 0 13px; display: inline-flex; align-items: center;
+  color: var(--ink-2); text-decoration: none; font-size: 14px; font-weight: 550; white-space: nowrap; border-radius: 12px;
+  transition: color .25s;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: #fff; }
+.tab-ind {
+  position: absolute; left: 0; bottom: 5px; width: 18px; height: 2.5px; border-radius: 3px; opacity: 0;
+  background: var(--accent); box-shadow: 0 0 8px rgba(177, 77, 255, .55);
+  transition: transform .5s var(--ease), opacity .3s;
+}
+.hright { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
+.mstat {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px 0 12px; border-radius: 999px;
+  background: var(--inset); border: 1px solid var(--edge); font-size: 12.5px; color: var(--ink-2); white-space: nowrap;
+}
+.mstat b { color: var(--ink); font-weight: 600; }
+.sdot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.sdot.open { background: var(--pos); }
+.sdot.open::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--pos); animation: ping 2.4s var(--ease) infinite; }
+.sdot.pre { background: var(--warn); }
+.sdot.post { background: var(--info); }
+@keyframes ping { from { transform: scale(1); opacity: .6; } to { transform: scale(3); opacity: 0; } }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  border: 1px solid var(--edge); background: var(--inset); color: var(--ink-2);
+  transition: color .2s, background .2s, transform .3s var(--ease);
+}
+.icon-btn:hover { color: var(--ink); background: var(--card-hover); }
+.icon-btn:active { transform: scale(.94); }
+.icon-btn.busy svg { animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Bandeau défilant */
+.tickbar {
+  display: flex; align-items: center; height: 40px; margin: 12px 16px 0; border-radius: 14px; overflow: hidden;
+  background: var(--well); border: 1px solid var(--hair); -webkit-user-select: none; user-select: none;
+}
+.live {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent-ink);
+  border-right: 1px solid var(--hair);
+}
+.live i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgba(177, 77, 255, .2), 0 0 10px var(--accent); }
+.tick-vp {
+  flex: 1; min-width: 0; height: 100%; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+.tick-track { display: flex; height: 100%; width: max-content; animation: marquee var(--dur, 80s) linear infinite; }
+.tick-vp:hover .tick-track, .tick-vp:focus-within .tick-track { animation-play-state: paused; }
+@keyframes marquee { to { transform: translate3d(-50%, 0, 0); } }
+.tgroup { display: flex; height: 100%; }
+.ti {
+  display: inline-flex; align-items: center; gap: 8px; height: 100%; padding: 0 18px; border: 0; background: none;
+  font-size: 12.5px; color: var(--ink-2); white-space: nowrap; position: relative;
+}
+.ti::after { content: ""; position: absolute; right: 0; top: 13px; bottom: 13px; width: 1px; background: var(--hair); }
+.ti b { color: var(--ink); font-weight: 600; transition: color .2s; }
+.ti:hover b { color: var(--accent-ink); }
+.ti .p { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.ti.up .p { color: var(--pos); }
+.ti.down .p { color: var(--neg); }
+.tri { width: 8px; height: 8px; fill: currentColor; flex: none; }
+.tick-upd {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px;
+  border-left: 1px solid var(--hair); font-size: 12px; color: var(--ink-3); white-space: nowrap;
+}
+.tick-upd .warn { display: inline-flex; align-items: center; gap: 5px; color: var(--warn); font-weight: 600; }
+.tick-upd .warn[hidden] { display: none; }
+.tick-upd.stale { color: var(--warn); }
+
+/* Vues */
+.views { min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 16px 22px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .14) transparent; }
+.views::-webkit-scrollbar { width: 12px; }
+.views::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .13); border-radius: 99px; border: 4px solid transparent; background-clip: padding-box; }
+.view[hidden] { display: none !important; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.vhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin: 2px 4px 16px; }
+.vhead h1 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+.vhead p { margin-top: 3px; color: var(--ink-2); font-size: 13px; }
+.vhead p b { color: var(--ink); font-weight: 600; }
+
+/* ── Cartes ────────────────────────────── */
+.card {
+  position: relative; isolation: isolate; min-width: 0; border-radius: 22px; padding: 18px;
+  background: var(--card); border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 18px 40px -30px var(--shadow-c);
+  transition: transform .45s var(--ease), background .25s, border-color .25s;
+}
+.click { cursor: pointer; }
+.card.click:hover { transform: translateY(-3px); background: var(--card-hover); border-color: rgba(255, 255, 255, .14); }
+.card.click:active { transform: translateY(-1px) scale(.995); }
+.halo { overflow: hidden; }
+.halo::after {
+  content: ""; position: absolute; z-index: -1; top: -80px; right: -80px; width: 210px; height: 210px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(177, 77, 255, .26), rgba(177, 77, 255, .08) 55%, transparent);
+}
+.halo-l::after { right: auto; left: -120px; top: -150px; width: 420px; height: 420px; background: radial-gradient(closest-side, rgba(177, 77, 255, .20), transparent); }
+.chead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.chead h2 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.chead p { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
+.link {
+  display: inline-flex; align-items: center; gap: 3px; height: 28px; padding: 0 9px 0 12px; border-radius: 999px; flex: none;
+  font-size: 12.5px; font-weight: 600; color: var(--accent-ink); text-decoration: none;
+  background: var(--accent-soft); border: 1px solid rgba(177, 77, 255, .28); transition: background .2s;
+}
+.link:hover { background: rgba(177, 77, 255, .26); }
+
+/* puces */
+.delta { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.delta.up { color: var(--pos); background: var(--pos-soft); }
+.delta.down { color: var(--neg); background: var(--neg-soft); }
+.delta.flat { color: var(--ink-2); background: var(--inset); }
+.delta .abs { font-weight: 600; opacity: .85; }
+.status { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; font-size: 12px; font-weight: 550; color: var(--ink-2); background: var(--inset); border: 1px solid var(--edge); white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { height: 30px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--edge); background: var(--inset); color: var(--ink-2); font-size: 12.5px; font-weight: 600; transition: background .25s, color .25s, border-color .25s; }
+.chip-btn:hover { color: var(--ink); }
+.chip-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--well); border: 1px solid var(--hair); }
+.seg button { height: 28px; min-width: 36px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--ink-2); font-size: 12px; font-weight: 650; transition: background .25s, color .25s, box-shadow .25s; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] {
+  color: #fff; background: linear-gradient(180deg, rgba(177, 77, 255, .46), rgba(177, 77, 255, .28));
+  box-shadow: inset 0 0 0 1px rgba(200, 130, 255, .5), 0 6px 16px -8px rgba(177, 77, 255, .9);
+}
+
+/* icônes d'instrument */
+.ico {
+  --h1: #d8b4fe; --h2: #7e22ce;
+  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; color: #fff;
+  background: radial-gradient(120% 90% at 30% 12%, rgba(255, 255, 255, .5), transparent 46%), linear-gradient(160deg, var(--h1), var(--h2));
+  box-shadow: inset 0 -5px 10px rgba(0, 0, 0, .25), inset 0 1.5px 1px rgba(255, 255, 255, .45), 0 10px 20px -10px var(--h2);
+}
+.ico-t { font-size: 9.5px; font-weight: 800; letter-spacing: .03em; text-shadow: 0 1px 1px rgba(0, 0, 0, .3); }
+.ico svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+.sq { width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; flex: none; background: rgba(255, 255, 255, .07); border: 1px solid var(--edge); color: var(--c, #fff); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+
+/* compteurs */
+.cnt { display: inline-block; white-space: nowrap; }
+.cnt.fl-up { animation: flUp 1.6s var(--ease); }
+.cnt.fl-down { animation: flDown 1.6s var(--ease); }
+@keyframes flUp { 0%, 25% { color: var(--pos); text-shadow: 0 0 18px rgba(52, 211, 153, .55); } }
+@keyframes flDown { 0%, 25% { color: var(--neg); text-shadow: 0 0 18px rgba(248, 113, 113, .55); } }
+
+/* ── Panneau de graphique (S&P, crypto, énergie, matières, détail) ── */
+.cp { display: flex; flex-direction: column; gap: 14px; }
+.cp-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 32px; }
+.cp-id { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.cp-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; line-height: 1.2; }
+.cp-sub { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-quote { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
+.cp-price { font-size: 36px; font-weight: 650; letter-spacing: -.035em; line-height: 1.05; }
+.cp-hero .cp-price { font-size: clamp(40px, 3.7vw, 52px); }
+.cp-sheet .cp-price { font-size: 46px; }
+.cp-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; }
+.cp-meta { font-size: 12.5px; color: var(--ink-3); }
+.cp-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.perf { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.perf b { font-weight: 650; margin-left: 4px; }
+.perf b.up { color: var(--pos); } .perf b.down { color: var(--neg); } .perf b.flat { color: var(--ink-2); }
+.chart-host { position: relative; width: 100%; min-width: 0; height: var(--ch, 200px); }
+.cp-hero { --ch: clamp(150px, calc(100vh - 720px), 320px); }
+.cp-card { --ch: clamp(150px, 22vh, 196px); }
+.cp-wide { --ch: clamp(160px, 25vh, 230px); }
+.cp-sheet { --ch: clamp(210px, 40vh, 370px); }
+.chart-host svg { display: block; overflow: visible; touch-action: none; }
+.chart-host.loading svg { opacity: .4; transition: opacity .25s; }
+.chart-host.loading::after {
+  content: ""; position: absolute; right: 66px; top: 4px; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid rgba(177, 77, 255, .25); border-top-color: var(--accent); animation: spin .8s linear infinite;
+}
+.cskel { position: absolute; inset: 14px 60px 26px 2px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(177, 77, 255, .07), transparent 80%); }
+.cskel::after, .skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); animation: shimmer 1.6s infinite; }
+@keyframes shimmer { to { transform: translateX(100%); } }
+.cmsg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--ink-3); font-size: 13px; }
+.cmsg b { display: block; color: var(--ink-2); font-weight: 600; margin-bottom: 2px; }
+.cmsg small { display: block; font-size: 11.5px; max-width: 46ch; margin: 0 auto 10px; overflow-wrap: anywhere; }
+.btn-s { height: 30px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; }
+.axis { fill: var(--ink-3); font: 500 10.5px var(--font); font-variant-numeric: tabular-nums; }
+.ref-lab { fill: var(--ink-2); paint-order: stroke; stroke: rgba(36, 34, 43, .85); stroke-width: 3px; stroke-linejoin: round; }
+.gridl { stroke: rgba(255, 255, 255, .055); }
+.refl { stroke: rgba(255, 255, 255, .3); stroke-dasharray: 2 4; }
+.ln { fill: none; stroke: var(--accent); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.ln-glow { fill: none; stroke: var(--accent); stroke-width: 9; stroke-opacity: .15; stroke-linejoin: round; stroke-linecap: round; }
+.guide { stroke: rgba(255, 255, 255, .35); stroke-dasharray: 3 3; }
+.hdot { fill: var(--accent); stroke: #fff; stroke-width: 2; }
+.ldot { fill: #fff; stroke: var(--accent); stroke-width: 3; }
+.lpulse { fill: var(--accent); transform-box: fill-box; transform-origin: center; animation: pulse 2.2s var(--ease) infinite; }
+@keyframes pulse { from { transform: scale(.7); opacity: .6; } to { transform: scale(3.2); opacity: 0; } }
+.tip {
+  position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .15s;
+  padding: 8px 11px; border-radius: 12px; background: var(--tip); border: 1px solid var(--edge);
+  box-shadow: 0 16px 34px -14px #000; font-size: 12px; white-space: nowrap;
+}
+.tip .td { color: var(--ink-3); font-size: 11.5px; }
+.tip .tv { font-size: 15px; font-weight: 650; letter-spacing: -.01em; margin: 1px 0; }
+.tip .tc { font-size: 11.5px; font-weight: 600; }
+.tc.up { color: var(--pos); } .tc.down { color: var(--neg); } .tc.flat { color: var(--ink-2); }
+
+.cp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.stat { min-width: 0; }
+.stat > span { display: block; font-size: 11.5px; color: var(--ink-3); margin-bottom: 3px; white-space: nowrap; }
+.stat > b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat.wk { grid-column: span 2; min-width: 180px; container-type: inline-size; }
+@container (max-width: 236px) { .wkx { display: none; } }
+.wkbar { position: relative; height: 6px; margin: 8px 0 6px; border-radius: 99px; background: linear-gradient(90deg, rgba(248, 113, 113, .55), rgba(255, 255, 255, .14) 50%, rgba(52, 211, 153, .55)); }
+.wkbar i { position: absolute; top: 50%; left: var(--x, 50%); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(177, 77, 255, .6), 0 2px 6px rgba(0, 0, 0, .45); transition: left .9s var(--ease); }
+.stat > .wkh { display: flex; justify-content: space-between; gap: 8px; }
+.wkh em { font-style: normal; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.wklab { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; }
+
+.cp-wide { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px 24px; }
+.cp-wide .cp-stats { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0; padding: 0 0 0 22px; border-top: 0; border-left: 1px solid var(--hair); }
+.cp-wide .stat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.cp-wide .stat > span { margin: 0; }
+.cp-wide .stat.wk { display: block; grid-column: auto; min-width: 0; border-bottom: 0; }
+.cp-wide .stat.wk > span { margin-bottom: 3px; }
+
+/* ── Vue d'ensemble ────────────────────── */
+.ov-hero { grid-column: span 8; padding: 20px 22px; }
+.ov-kpis { grid-column: span 4; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+.ov-heat { grid-column: span 7; display: flex; flex-direction: column; padding: 16px 18px; }
+.ov-heat .chead, .ov-ft .chead { margin-bottom: 12px; }
+.ov-ft { grid-column: span 5; display: flex; flex-direction: column; padding: 16px 18px 6px; }
+.ov-ft .ftlist { flex: 1 1 auto; height: 0; min-height: 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); }
+.ov-other { grid-column: span 12; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 12px 13px 8px; min-height: 124px; }
+.kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.kpi-val { font-size: 22px; font-weight: 650; letter-spacing: -.025em; line-height: 1.15; }
+.kpi-lab { font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-lab small { font-size: 12px; color: var(--ink-3); }
+.kpi .spark { height: 28px; margin-top: auto; padding-top: 4px; }
+.spark { position: relative; width: 100%; min-width: 0; }
+.spark svg { display: block; overflow: visible; }
+.spk .sl { fill: none; stroke: var(--c); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.spk .sb { stroke: rgba(255, 255, 255, .22); stroke-dasharray: 1.5 3; }
+.spk.up { --c: var(--pos); } .spk.down { --c: var(--neg); } .spk.flat { --c: var(--ink-3); }
+.hm { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.hm-t {
+  position: relative; min-width: 0; min-height: 64px; border-radius: 14px; padding: 9px 11px; text-align: left;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  background: var(--t, var(--inset)); border: 1px solid rgba(255, 255, 255, .06);
+  transition: transform .35s var(--ease), filter .25s;
+}
+.hm-t:hover { transform: translateY(-2px); filter: brightness(1.18); }
+.hm-l { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-bot { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.hm-p { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.hm-p.up { color: #6ee7b7; } .hm-p.down { color: #fca5a5; } .hm-p.flat { color: var(--ink-2); }
+.hm-v { font-size: 11.5px; color: var(--ink-2); }
+.breadth-row { display: flex; align-items: center; gap: 14px; margin-top: 12px; font-size: 12px; color: var(--ink-3); }
+.breadth { flex: 1; display: flex; gap: 3px; height: 6px; }
+.breadth i { display: block; height: 100%; border-radius: 99px; transition: flex-grow .9s var(--ease); }
+.breadth .bu { background: var(--pos); flex: 1 1 0; }
+.breadth .bd { background: var(--neg); flex: 1 1 0; }
+.breadth .bf { background: var(--ink-3); flex: 0 1 0; }
+.ftlist { display: flex; flex-direction: column; }
+.fti { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 8px; margin: 0 -8px; border-radius: 12px; text-decoration: none; transition: background .2s; }
+.fti + .fti { border-top: 1px solid var(--hair); }
+.fti:hover { background: var(--inset); }
+.fti .n { font-size: 12px; font-weight: 700; color: var(--accent-ink); padding-top: 1px; }
+.fti h3 { font-size: 13.5px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fti .m { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+.fti .go { color: var(--ink-3); opacity: 0; transition: opacity .2s; padding-top: 2px; }
+.fti:hover .go { opacity: 1; }
+
+/* ── Tech ──────────────────────────────── */
+.tk-kpi { grid-column: span 3; }
+.tk-row.three .tk-kpi { grid-column: span 4; }
+.tk-row { margin-bottom: 14px; }
+.tgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.tcard { display: flex; flex-direction: column; gap: 10px; padding: 15px; }
+.tc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.tc-name { font-size: 14px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-sym { font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.tcard .spark { height: 52px; }
+.tc-price { font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+
+/* ── Actualités ────────────────────────── */
+.ft-lead {
+  grid-column: span 7; min-height: 310px; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 28px; text-decoration: none;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(177, 77, 255, .30), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(59, 130, 246, .14), transparent 60%), var(--card);
+}
+.kick { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid rgba(177, 77, 255, .3); }
+.ft-lead h2 { font-size: clamp(22px, 2.1vw, 30px); font-weight: 650; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
+.ft-lead p { font-size: 15px; color: var(--ink-2); max-width: 62ch; }
+.nmeta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--ink-3); }
+.nmeta .rd { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-ink); font-weight: 600; opacity: .8; transition: opacity .2s; }
+a:hover .nmeta .rd { opacity: 1; }
+.ft-side { grid-column: span 5; padding: 10px 18px; }
+.ft-side .fti { padding: 12px 8px; }
+.ft-card { grid-column: span 4; display: flex; flex-direction: column; gap: 8px; text-decoration: none; min-height: 168px; }
+.ft-card h3 { font-size: 15px; font-weight: 620; line-height: 1.32; letter-spacing: -.005em; }
+.ft-card p { font-size: 13px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ft-card .nmeta { margin-top: auto; padding-top: 6px; }
+.empty { grid-column: span 12; display: grid; place-items: center; gap: 6px; min-height: 180px; text-align: center; color: var(--ink-3); }
+.empty b { color: var(--ink-2); font-weight: 600; }
+
+.span6 { grid-column: span 6; }
+.span12 { grid-column: span 12; }
+.skel { position: relative; overflow: hidden; border-radius: 22px; background: var(--card); border: 1px solid var(--edge); }
+.fatal { grid-column: span 12; display: grid; place-items: center; gap: 10px; min-height: 340px; text-align: center; }
+.fatal h2 { font-size: 18px; font-weight: 650; }
+.fatal p { color: var(--ink-2); max-width: 52ch; overflow-wrap: anywhere; }
+
+/* ── Fiche détail ──────────────────────── */
+.sheet-wrap { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 28px; }
+.sheet-wrap[hidden] { display: none; }
+.scrim { position: absolute; inset: 0; background: rgba(8, 8, 12, 0); transition: background .3s; }
+.sheet-wrap.on .scrim { background: rgba(8, 8, 12, .56); }
+.sheet {
+  position: relative; width: min(1080px, 100%); max-height: 100%; overflow: auto; border-radius: 28px; padding: 22px 24px 24px;
+  background: var(--sheet);
+  -webkit-backdrop-filter: blur(40px) saturate(160%);
+  backdrop-filter: blur(40px) saturate(160%);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 50px 120px -30px rgba(0, 0, 0, .85);
+  scrollbar-width: thin;
+}
+.sheet > * { position: relative; z-index: 1; }
+.sh-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.sh-head .ico { width: 48px; height: 48px; border-radius: 15px; }
+.sh-head .ico-t { font-size: 11px; }
+.sh-title { min-width: 0; }
+.sh-title h2 { font-size: 20px; font-weight: 650; letter-spacing: -.015em; }
+.sh-title p { margin-top: 1px; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-nav { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.sh-nav .status { margin-right: 6px; }
+
+/* ── Éditeur de la liste suivie ────────── */
+.sheet.ed { width: min(740px, 100%); }
+.ed-in {
+  width: 100%; height: 46px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--edge);
+  background: var(--well); color: var(--ink); font: inherit; font-size: 15px; -webkit-appearance: none; appearance: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.ed-in::placeholder { color: var(--ink-3); }
+.ed-in:focus, .ed-in:focus-visible { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ed-in::-webkit-search-cancel-button { display: none; }
+.ed-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 20px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.ed-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 46px; padding: 6px 8px; margin: 0 -8px; border-radius: 12px; transition: background .2s; }
+.ed-row + .ed-row { border-top: 1px solid var(--hair); }
+.ed-row:hover { background: var(--inset); }
+.ed-sym { font-size: 12.5px; font-weight: 700; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-name { min-width: 0; }
+.ed-name b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-name small { display: block; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-acts { display: flex; align-items: center; gap: 8px; }
+.ed-sel { height: 30px; max-width: 170px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--inset); color: var(--ink-2); font: inherit; font-size: 12.5px; }
+.ed-sel option { background: #24232b; color: var(--ink); }
+.btn-s:disabled { opacity: .5; cursor: default; }
+.btn-x { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--edge); background: var(--inset); color: var(--ink-3); transition: color .2s, border-color .2s, background .2s; }
+.btn-x:hover { color: var(--neg); border-color: rgba(248, 113, 113, .45); background: var(--neg-soft); }
+.ed-msg { padding: 16px 8px; text-align: center; font-size: 13px; color: var(--ink-3); }
+.ed-tag { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 10px; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 30; display: flex; align-items: center; gap: 9px;
+  max-width: min(460px, calc(100% - 32px)); padding: 10px 16px; border-radius: 14px; font-size: 13px;
+  background: var(--tip); border: 1px solid var(--edge); box-shadow: 0 18px 40px -16px #000;
+  transform: translate(-50%, 12px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .4s var(--ease);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); flex: none; }
+
+/* ── Responsive ────────────────────────── */
+@media (max-width: 1180px) {
+  .brand-t, .mstat .lbl { display: none; }
+  .ov-hero, .ov-kpis, .ov-heat, .ov-ft, .span6 { grid-column: span 12; }
+  .ov-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cp-hero { --ch: clamp(170px, 30vh, 240px); }
+  .cp-wide { grid-template-columns: minmax(0, 1fr); }
+  .cp-wide .cp-stats { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px 14px; padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
+  .cp-wide .stat { display: block; padding: 0; border: 0; }
+  .cp-wide .stat > span { margin-bottom: 3px; }
+  .cp-wide .stat.wk { grid-column: span 2; min-width: 180px; }
+  .ft-lead, .ft-side { grid-column: span 12; }
+  .ft-lead { min-height: 250px; }
+  .ft-card { grid-column: span 6; }
+  .ov-ft .ftlist { height: auto; -webkit-mask-image: none; mask-image: none; }
+}
+@media (max-width: 860px) {
+  .app { padding: 8px; }
+  .panel { border-radius: 24px; }
+  .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ft-card { grid-column: span 12; }
+  .tk-kpi { grid-column: span 6; }
+  .tk-row.three .tk-kpi { grid-column: span 12; }
+  .sheet-wrap { padding: 12px; }
+  .ed-row { grid-template-columns: 74px minmax(0, 1fr) auto; }
+  .ed-sel { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .tick-track { animation: none !important; }
+  .tick-vp { overflow-x: auto; scrollbar-width: none; }
+  .sdot.open::after, .lpulse { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="scene" aria-hidden="true"><i class="hv"></i><i class="hb"></i><i class="hm"></i><i class="fl"></i></div>
+<div class="grain" aria-hidden="true"></div>
+
+<div class="app">
+  <main class="panel" id="panel">
+    <header class="phead">
+      <div class="brand">
+        <span class="mark" data-icon="pulse" data-size="19"></span>
+        <span class="brand-t"><b data-i18n="app">Markets</b><small data-i18n="tagline">Live market data</small></span>
+      </div>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+        <a class="tab" role="tab" id="tab-apercu" href="#apercu" data-nav="apercu" aria-controls="view-apercu" data-i18n="tabOverview">Overview</a>
+        <a class="tab" role="tab" id="tab-tech" href="#tech" data-nav="tech" aria-controls="view-tech" data-i18n="tabTech">Tech</a>
+        <a class="tab" role="tab" id="tab-crypto" href="#crypto" data-nav="crypto" aria-controls="view-crypto" data-i18n="tabCrypto">Crypto &amp; energy</a>
+        <a class="tab" role="tab" id="tab-matieres" href="#matieres" data-nav="matieres" aria-controls="view-matieres" data-i18n="tabCommo">Commodities</a>
+        <a class="tab" role="tab" id="tab-actus" href="#actus" data-nav="actus" aria-controls="view-actus" data-i18n="tabNews">News</a>
+        <span class="tab-ind" id="tab-ind" aria-hidden="true"></span>
+      </nav>
+      <div class="hright">
+        <span class="mstat" id="mstat" data-i18n-title="sessionStatus"><i class="sdot"></i><span class="lbl">Wall Street</span><b>—</b></span>
+        <button class="icon-btn" id="edit" type="button" data-i18n-label="watchlist" data-i18n-title="watchlistKey" data-icon="list" data-size="17"></button>
+        <button class="icon-btn" id="refresh" type="button" data-i18n-label="refresh" data-i18n-title="refreshKey" data-icon="refresh" data-size="17"></button>
+      </div>
+    </header>
+
+    <div class="tickbar">
+      <span class="live"><i></i><span data-i18n="live">Live</span></span>
+      <div class="tick-vp" id="tick-vp"><div class="tick-track" id="tick-track"></div></div>
+      <span class="tick-upd" id="upd"><span class="warn" id="upd-warn" hidden></span><span id="upd-t" data-i18n="loading">Loading…</span></span>
+    </div>
+
+    <div class="views" id="views">
+      <section class="view" id="view-apercu" role="tabpanel" aria-labelledby="tab-apercu">
+        <div class="grid">
+          <div class="skel ov-hero" style="height:470px"></div>
+          <div class="ov-kpis"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+          <div class="skel ov-heat" style="height:280px"></div>
+          <div class="skel ov-ft" style="height:280px"></div>
+        </div>
+      </section>
+      <section class="view" id="view-tech" role="tabpanel" aria-labelledby="tab-tech" hidden><div class="grid"><div class="skel span12" style="height:260px"></div></div></section>
+      <section class="view" id="view-crypto" role="tabpanel" aria-labelledby="tab-crypto" hidden><div class="grid"><div class="skel span12" style="height:260px"></div></div></section>
+      <section class="view" id="view-matieres" role="tabpanel" aria-labelledby="tab-matieres" hidden><div class="grid"><div class="skel span12" style="height:260px"></div></div></section>
+      <section class="view" id="view-actus" role="tabpanel" aria-labelledby="tab-actus" hidden><div class="grid"><div class="skel span12" style="height:260px"></div></div></section>
+    </div>
+  </main>
+</div>
+
+<div class="sheet-wrap" id="sheet" hidden>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sh-title"></section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><i></i><span id="toast-t"></span></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const fin = v => typeof v === 'number' && isFinite(v);
+  let gid = 0;
+
+  /* ── Langue : choisie par le binaire (option, réglage ou langue du système) ── */
+  const CFG = window.__MARCHES__ || {};
+  const LANG = CFG.lang === 'fr' ? 'fr' : 'en';
+  const LOCALE = LANG === 'fr' ? 'fr-FR' : 'en-US';
+  const pl = (n, one, many) => n > 1 ? many : one;
+  const STR = {
+    fr: {
+      app: 'Marchés', tagline: 'Bourse en direct',
+      tabOverview: 'Vue d’ensemble', tabTech: 'Tech', tabCrypto: 'Crypto & énergie', tabCommo: 'Matières premières', tabNews: 'Actualités',
+      sessionStatus: 'Statut de la séance', refresh: 'Actualiser les cotations', refreshKey: 'Actualiser (R)', live: 'Direct', loading: 'Chargement…',
+      sessionOf: d => 'Séance du ' + d, quotedAt: h => 'Cotation à ' + h, quotedOn: (d, h) => 'Cotation du ' + d + ', ' + h,
+      justNow: 'à l’instant', onDay: d => 'le ' + d,
+      open: 'Ouvert', pre: 'Pré-ouverture', post: 'Après-bourse', closed: 'Fermé',
+      opening: 'Ouverture de l’article…', index: 'Indice', indexLower: 'indice',
+      ranges: ['1J', '5J', '1M', '6M', '1A', '5A'],
+      rangeLong: ['Séance', '5 jours', '1 mois', '6 mois', '1 an', '5 ans'],
+      http: 'Réponse HTTP ', retry: 'Réessayer', noHistory: 'Historique indisponible', noData: 'Pas de données sur cette période',
+      prevClose: 'Clôture préc.', vsPrev: ' vs clôture préc.', overPeriod: ' sur la période',
+      sOpen: 'Ouverture', sHigh: 'Plus haut', sLow: 'Plus bas', sVolume: 'Volume', sCap: 'Capitalisation', s52: '52 semaines',
+      wkPos: n => `Position dans la fourchette sur 52 semaines : ${n} %`, fromHigh: ' du plus haut', fromHigh52: ' du plus haut sur 52 semaines',
+      indexShown: 'Indice affiché', chartRange: 'Période du graphique', netErr: 'Erreur réseau', openDetail: 'Ouvrir le détail',
+      capShort: ' · cap. ', capFull: 'Capitalisation boursière : ',
+      bigTech: 'Big Tech', lastSession: 'Variation sur la dernière séance', seeAll: 'Tout voir', breadth: (u, d) => `${u} en hausse · ${d} en baisse`,
+      top: 'À la une', readAll: 'Tout lire', sort: 'Trier les valeurs', sortList: 'Liste', sortChg: 'Variation', sortCap: 'Capitalisation',
+      nValues: n => `${n} ${pl(n, 'valeur', 'valeurs')}`, capSum: ' · capitalisation cumulée ', avgTech: 'Moyenne Big Tech', avgGroup: 'Moyenne du groupe',
+      upDown: (u, d) => ` · ${u} ${pl(u, 'hausse', 'hausses')}, ${d} ${pl(d, 'baisse', 'baisses')}`, best: 'Plus forte hausse', worst: 'Plus forte baisse',
+      and: ' et ', trade247: n => n > 1 ? ' cotent 24 h/24 en dollars' : ' cote 24 h/24 en dollars',
+      inCur: c => ', en ' + (c === 'EUR' ? 'euros' : c === 'USD' ? 'dollars' : c), colon: ' : ',
+      frontMonth: 'Contrats à terme les plus proches', spread: ' · écart Brent – WTI ',
+      emptyGroup: 'Aucune valeur dans ce groupe', emptyHint: 'Ajoute des valeurs avec le bouton « Liste suivie » ou la commande marches-rs add SYMBOLE.',
+      noNewsYet: 'Aucun article pour le moment', noNews: 'Aucun article pour l’instant', feedRetry: 'Le flux sera relu à la prochaine actualisation.',
+      topStory: 'À la une', readArticle: 'Lire l’article',
+      nArticles: n => `${n} ${pl(n, 'article', 'articles')}`, lastPub: a => ` · dernier publié ${a}`, clickOpens: ' · un clic ouvre l’article',
+      updatedAgo: a => `Mis à jour ${a}`,
+      detail: ', ouvrir le détail', updatedAt: 'Mis à jour à ', nWarn: n => `${n} ${pl(n, 'avertissement', 'avertissements')}`,
+      prevInst: 'Instrument précédent', prevKey: 'Précédent (←)', nextInst: 'Instrument suivant', nextKey: 'Suivant (→)', closeSheet: 'Fermer', closeKey: 'Fermer (Échap)',
+      unreachable: 'Cotations injoignables', noService: 'Le service de données ne répond pas.', offline: 'Hors ligne',
+      badSnap: 'Instantané illisible', refreshed: 'Cotations actualisées', offlineFrom: 'Hors ligne · données de ', refreshFailed: 'Actualisation impossible, dernières données conservées',
+      watchlist: 'Liste suivie', watchlistKey: 'Liste suivie (L)',
+      edSub: (n, where) => `${n} ${pl(n, 'valeur', 'valeurs')} · ${where}`, edDefault: 'liste par défaut',
+      edPlaceholder: 'Chercher une valeur à ajouter : nom ou symbole (LVMH, TTE-FR, EUR=…)',
+      edResults: 'Résultats', edAdd: 'Ajouter', edFollowed: 'Suivie', edRemove: l => `Retirer ${l}`, edAuto: 'Groupe : auto',
+      edSearching: 'Recherche…', edNone: 'Aucun symbole trouvé', edAdded: l => `${l} ajouté à la liste suivie`, edRemoved: l => `${l} retiré de la liste suivie`,
+      groups: { indices: 'Indices', tech: 'Tech', crypto: 'Crypto', energy: 'Énergie', commodities: 'Matières premières', stocks: 'Actions', funds: 'Fonds et ETF', forex: 'Devises', bonds: 'Obligations' },
+    },
+    en: {
+      app: 'Markets', tagline: 'Live market data',
+      tabOverview: 'Overview', tabTech: 'Tech', tabCrypto: 'Crypto & energy', tabCommo: 'Commodities', tabNews: 'News',
+      sessionStatus: 'Session status', refresh: 'Refresh quotes', refreshKey: 'Refresh (R)', live: 'Live', loading: 'Loading…',
+      sessionOf: d => 'Session of ' + d, quotedAt: h => 'Quoted at ' + h, quotedOn: (d, h) => 'Quoted ' + d + ', ' + h,
+      justNow: 'just now', onDay: d => 'on ' + d,
+      open: 'Open', pre: 'Pre-market', post: 'After hours', closed: 'Closed',
+      opening: 'Opening the article…', index: 'Index', indexLower: 'index',
+      ranges: ['1D', '5D', '1M', '6M', '1Y', '5Y'],
+      rangeLong: ['Session', '5 days', '1 month', '6 months', '1 year', '5 years'],
+      http: 'HTTP response ', retry: 'Retry', noHistory: 'History unavailable', noData: 'No data for this period',
+      prevClose: 'Prev. close', vsPrev: ' vs prev. close', overPeriod: ' over the period',
+      sOpen: 'Open', sHigh: 'High', sLow: 'Low', sVolume: 'Volume', sCap: 'Market cap', s52: '52 weeks',
+      wkPos: n => `Position in the 52-week range: ${n}%`, fromHigh: ' from high', fromHigh52: ' from the 52-week high',
+      indexShown: 'Index shown', chartRange: 'Chart range', netErr: 'Network error', openDetail: 'Open details',
+      capShort: ' · cap ', capFull: 'Market capitalisation: ',
+      bigTech: 'Big Tech', lastSession: 'Change over the last session', seeAll: 'See all', breadth: (u, d) => `${u} up · ${d} down`,
+      top: 'Top stories', readAll: 'Read all', sort: 'Sort', sortList: 'List', sortChg: 'Change', sortCap: 'Market cap',
+      nValues: n => `${n} ${pl(n, 'instrument', 'instruments')}`, capSum: ' · combined market cap ', avgTech: 'Big Tech average', avgGroup: 'Group average',
+      upDown: (u, d) => ` · ${u} up, ${d} down`, best: 'Top gainer', worst: 'Top loser',
+      and: ' and ', trade247: n => n > 1 ? ' trade around the clock in dollars' : ' trades around the clock in dollars',
+      inCur: c => ', in ' + (c === 'EUR' ? 'euros' : c === 'USD' ? 'dollars' : c), colon: ': ',
+      frontMonth: 'Front-month futures', spread: ' · Brent – WTI spread ',
+      emptyGroup: 'Nothing in this group', emptyHint: 'Add instruments with the Watchlist button or the marches-rs add SYMBOL command.',
+      noNewsYet: 'No articles yet', noNews: 'No articles for now', feedRetry: 'The feed will be read again on the next refresh.',
+      topStory: 'Top story', readArticle: 'Read the article',
+      nArticles: n => `${n} ${pl(n, 'article', 'articles')}`, lastPub: a => ` · latest published ${a}`, clickOpens: ' · click to open the article',
+      updatedAgo: a => `Updated ${a}`,
+      detail: ', open details', updatedAt: 'Updated at ', nWarn: n => `${n} ${pl(n, 'warning', 'warnings')}`,
+      prevInst: 'Previous instrument', prevKey: 'Previous (←)', nextInst: 'Next instrument', nextKey: 'Next (→)', closeSheet: 'Close', closeKey: 'Close (Esc)',
+      unreachable: 'Quotes unreachable', noService: 'The data service is not responding.', offline: 'Offline',
+      badSnap: 'Unreadable snapshot', refreshed: 'Quotes refreshed', offlineFrom: 'Offline · data from ', refreshFailed: 'Refresh failed, last data kept',
+      watchlist: 'Watchlist', watchlistKey: 'Watchlist (L)',
+      edSub: (n, where) => `${n} ${pl(n, 'instrument', 'instruments')} · ${where}`, edDefault: 'default list',
+      edPlaceholder: 'Search an instrument to add: name or symbol (LVMH, TTE-FR, EUR=…)',
+      edResults: 'Results', edAdd: 'Add', edFollowed: 'Followed', edRemove: l => `Remove ${l}`, edAuto: 'Group: auto',
+      edSearching: 'Searching…', edNone: 'No symbol found', edAdded: l => `${l} added to the watchlist`, edRemoved: l => `${l} removed from the watchlist`,
+      groups: { indices: 'Indices', tech: 'Tech', crypto: 'Crypto', energy: 'Energy', commodities: 'Commodities', stocks: 'Stocks', funds: 'Funds & ETFs', forex: 'Currencies', bonds: 'Bonds' },
+    },
+  };
+  const t = (k, ...a) => { const v = STR[LANG][k]; return typeof v === 'function' ? v(...a) : v; };
+  document.documentElement.lang = LANG;
+  document.title = t('app');
+  $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  $$('[data-i18n-label]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.i18nLabel)); });
+
+  /* DOM sans innerHTML : tout texte venu de l'API passe par des nœuds texte. */
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    if (attrs) for (const k in attrs) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v;
+      else if (k === 'style') e.style.cssText = v;
+      else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return e;
+  }
+  function S(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    if (attrs) for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* ── Icônes (tracés 24×24) ── */
+  const ICONS = {
+    pulse: 'M3 12h4l2.5-6 4.5 12 2.5-6H21',
+    refresh: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5',
+    close: 'M6 6l12 12M18 6 6 18',
+    left: 'M15 6l-6 6 6 6',
+    right: 'M9 6l6 6-6 6',
+    ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+    btc: 'M8 6h5.5a3 3 0 0 1 0 6H8zM8 12h6.5a3 3 0 0 1 0 6H8zM8 6v12M10 4v2M13.5 4v2M10 18v2M13.5 18v2M6 6h2M6 18h2',
+    eth: 'M12 3 6 12.2 12 16l6-3.8zM6 13.8 12 21l6-7.2-6 3.8z',
+    flame: 'M12 21a6 6 0 0 0 6-6c0-4-3-6.5-4.5-10-1 2.5-2.2 3.6-3.4 4.6C8.4 11 6 12.5 6 15a6 6 0 0 0 6 6zM12 21a2.5 2.5 0 0 1-2.5-2.5c0-1.6 1.5-2.4 2.5-4 1 1.6 2.5 2.4 2.5 4A2.5 2.5 0 0 1 12 21z',
+    gold: 'M3.5 19h17l-2.6-6H6.1zM8 13l1.8-5h4.4l1.8 5',
+    drop: 'M12 3.5c3.2 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-11zM9.2 15a2.8 2.8 0 0 0 2.8 2.8',
+    index: 'M4 19h16M5 15l4-4 3 3 7-7M15 7h4v4',
+    gauge: 'M4.5 16.5a8 8 0 1 1 15 0M12 16l3.5-5M4 20h16',
+    up: 'M4 17l6-6 4 4 6-6M14 9h6v6',
+    down: 'M4 7l6 6 4-4 6 6M14 15h6V9',
+    news: 'M5 5h11v14H6a1 1 0 0 1-1-1zM16 9h3v9a1 1 0 0 1-2 0V9M8 9h5M8 12.5h5M8 16h3',
+    warn: 'M12 4 2.5 20h19zM12 10v4.5M12 17.5v.01',
+    list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+    plus: 'M12 5v14M5 12h14',
+  };
+  function icon(name, size = 18, sw) {
+    const svg = S('svg', { viewBox: '0 0 24 24', width: size, height: size, class: 'ic', 'aria-hidden': 'true' });
+    if (sw) svg.style.strokeWidth = sw;
+    S('path', { d: ICONS[name] || '' }, svg);
+    return svg;
+  }
+  function tri(dir) {
+    const svg = S('svg', { viewBox: '0 0 10 10', class: 'tri', 'aria-hidden': 'true' });
+    S('path', { d: dir === 'down' ? 'M5 9 .8 2h8.4z' : dir === 'up' ? 'M5 1 9.2 8H.8z' : 'M1 4h8v2H1z' }, svg);
+    return svg;
+  }
+  const paintIcons = () => $$('[data-icon]').forEach(el => { if (!el.firstChild) el.append(icon(el.dataset.icon, +el.dataset.size || 18)); });
+
+  /* ── Formatage (nombres et dates dans la langue choisie) ── */
+  const NF = new Map();
+  const nf = o => { const k = JSON.stringify(o); let f = NF.get(k); if (!f) { f = new Intl.NumberFormat(LOCALE, o); NF.set(k, f); } return f; };
+  const minus = s => s.replace('-', '−');
+  const isIndex = q => q.group === 'indices';
+  // une paire de devises se lit à 4 décimales, un taux en %, un indice en points : pas de devise pour eux
+  const isFx = q => q.kind === 'CURRENCY', isRate = q => q.kind === 'BOND';
+  const curOpts = q => (isIndex(q) || isFx(q) || isRate(q) || !q.currency) ? {} : { style: 'currency', currency: q.currency, currencyDisplay: 'narrowSymbol' };
+  const decs = (q, v) => isFx(q) ? 4 : isRate(q) ? 3 : Math.abs(v) >= 100000 ? 0 : 2;
+  const unit = q => isRate(q) ? (LANG === 'fr' ? '\u00a0%' : '%') : '';
+  function fPrice(q, v) {
+    if (!fin(v)) return '—';
+    const d = decs(q, v);
+    try { return minus(nf({ ...curOpts(q), minimumFractionDigits: d, maximumFractionDigits: d }).format(v)) + unit(q); }
+    catch { return minus(nf({ minimumFractionDigits: d, maximumFractionDigits: d }).format(v)) + unit(q); }
+  }
+  function fChange(q, v) {
+    if (!fin(v)) return '';
+    const d = isFx(q) ? 4 : isRate(q) ? 3 : 2;
+    try { return minus(nf({ ...curOpts(q), minimumFractionDigits: d, maximumFractionDigits: d, signDisplay: 'exceptZero' }).format(v)); }
+    catch { return minus(nf({ minimumFractionDigits: d, maximumFractionDigits: d, signDisplay: 'exceptZero' }).format(v)); }
+  }
+  const fPct = v => fin(v) ? minus(nf({ style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }).format(v / 100)) : '—';
+  function parseAbbr(s) {
+    if (s == null || s === '') return NaN;
+    const m = String(s).trim().match(/^([\d.,]+)\s*([KMBT]?)$/i);
+    if (!m) return NaN;
+    return parseFloat(m[1].replace(/,/g, '')) * ({ '': 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 })[m[2].toUpperCase()];
+  }
+  function fCap(q, v) {
+    if (!(v > 0)) return null;
+    try { return nf({ notation: 'compact', maximumFractionDigits: 2, ...curOpts(q) }).format(v); }
+    catch { return nf({ notation: 'compact', maximumFractionDigits: 2 }).format(v); }
+  }
+  const fVol = v => v > 0 ? nf({ notation: 'compact', maximumFractionDigits: 1 }).format(v) : null;
+  const dirOf = v => !fin(v) || Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down';
+  const prevClose = q => fin(q.price) && fin(q.change) ? q.price - q.change : (fin(q.prevClose) ? q.prevClose : null);
+  const posNum = v => fin(v) && v > 0 ? v : null;
+
+  const DF = new Map();
+  const df = o => { const k = JSON.stringify(o); let f = DF.get(k); if (!f) { f = new Intl.DateTimeFormat(LOCALE, o); DF.set(k, f); } return f; };
+  const fHM = t => df({ hour: '2-digit', minute: '2-digit' }).format(t);
+  const fHMS = t => df({ hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(t);
+  const fDay = t => df({ day: 'numeric', month: 'short' }).format(t);
+  const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+  function parseTime(s) {
+    if (!s) return null;
+    let t = String(s).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t)) { const d = new Date(t + 'T12:00:00'); return isNaN(d) ? null : { d, dateOnly: true }; }
+    t = t.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+    const d = new Date(t);
+    return isNaN(d) ? null : { d, dateOnly: false };
+  }
+  function sessionText(q) {
+    const p = parseTime(q.time);
+    if (!p) return '';
+    if (p.dateOnly) return t('sessionOf', fDay(p.d));
+    return sameDay(p.d, Date.now()) ? t('quotedAt', fHM(p.d)) : t('quotedOn', fDay(p.d), fHM(p.d));
+  }
+  const rtf = new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' });
+  function ago(sec) {
+    if (!sec) return '';
+    const d = (sec * 1000 - Date.now()) / 1000, a = Math.abs(d);
+    if (a < 60) return t('justNow');
+    if (a < 3600) return rtf.format(Math.round(d / 60), 'minute');
+    if (a < 86400) return rtf.format(Math.round(d / 3600), 'hour');
+    if (a < 7 * 86400) return rtf.format(Math.round(d / 86400), 'day');
+    return t('onDay', fDay(sec * 1000));
+  }
+  const STATUS = { REG_MKT: 'open', PRE_MKT: 'pre', POST_MKT: 'post' };
+  const statusOf = q => { const k = STATUS[q && q.status] || 'closed'; return [k, t(k)]; };
+
+  /* ── Stockage local (confort seulement) ── */
+  const store = {
+    get: k => { try { return localStorage.getItem('marches:' + k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem('marches:' + k, v); } catch { /* indisponible */ } },
+  };
+
+  /* ── Toast ── */
+  let toastT;
+  function toast(msg) {
+    $('#toast-t').textContent = msg;
+    $('#toast').classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(() => $('#toast').classList.remove('show'), 3200);
+  }
+
+  /* ── Liens : jamais de navigation dans la webview ── */
+  function openUrl(url) {
+    if (!/^https:\/\//i.test(url || '')) return;
+    try {
+      if (window.ipc && typeof window.ipc.postMessage === 'function') {
+        window.ipc.postMessage(JSON.stringify({ t: 'open', url }));
+        toast(t('opening'));
+        return;
+      }
+    } catch { /* repli navigateur */ }
+    window.open(url, '_blank', 'noopener');
+  }
+  const linkHandler = e => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    if (href.startsWith('#')) return;
+    e.preventDefault();
+    if (e.type === 'click' || e.button === 1) openUrl(a.href);
+  };
+  document.addEventListener('click', linkHandler);
+  document.addEventListener('auxclick', linkHandler);
+
+  /* ── Compteurs ── */
+  function counter(fmt, cls) {
+    const el = h('span', { class: 'cnt ' + (cls || '') });
+    el._fmt = fmt;
+    el.set = (v, anim) => countTo(el, v, anim);
+    return el;
+  }
+  function countTo(el, to, anim, from) {
+    cancelAnimationFrame(el._raf);
+    if (!fin(to)) { el._v = undefined; el.textContent = '—'; return; }
+    const start = from !== undefined ? from : el._v;
+    el._v = to;
+    if (!anim || reduce.matches || !fin(start) || start === to) { el.textContent = el._fmt(to); return; }
+    const t0 = performance.now(), d = 950;
+    const step = n => {
+      const p = Math.min(1, (n - t0) / d), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = el._fmt(start + (to - start) * e);
+      if (p < 1) el._raf = requestAnimationFrame(step);
+    };
+    el._raf = requestAnimationFrame(step);
+  }
+  function flash(el, from, to) {
+    if (!fin(from) || !fin(to) || from === to) return;
+    el.classList.remove('fl-up', 'fl-down');
+    void el.offsetWidth;
+    el.classList.add(to > from ? 'fl-up' : 'fl-down');
+  }
+  function setDelta(el, q, mode) {
+    const dir = dirOf(fin(q.changePct) ? q.changePct : q.change);
+    el.className = 'delta ' + dir;
+    el.replaceChildren(tri(dir));
+    if (mode === 'both' && fin(q.change)) el.append(h('span', { class: 'abs' }, fChange(q, q.change)), fPct(q.changePct));
+    else el.append(fPct(q.changePct));
+  }
+  function setStatus(el, q) {
+    const [cls, label] = statusOf(q);
+    el.replaceChildren(h('i', { class: 'sdot ' + cls }), label);
+  }
+  function keyActivate(el) {
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+  }
+
+  /* ── Visuels d'instrument ── */
+  const KIND = {
+    btc: { icon: 'btc', h: ['#fdba74', '#c2410c'], c: '#fb923c' },
+    eth: { icon: 'eth', h: ['#c4b5fd', '#4338ca'], c: '#a5b4fc' },
+    gold: { icon: 'gold', h: ['#fde68a', '#b45309'], c: '#fcd34d' },
+    oil: { icon: 'drop', h: ['#a1a1aa', '#27272a'], c: '#cbd5e1' },
+    energy: { icon: 'flame', h: ['#fda4af', '#dc2626'], c: '#fb7185' },
+    index: { icon: 'index', h: ['#d8b4fe', '#7e22ce'], c: '#d8b4fe' },
+  };
+  const STOCK = {
+    NVDA: ['#d9f99d', '#4d7c0f'], AAPL: ['#e4e4e7', '#52525b'], MSFT: ['#67e8f9', '#0e7490'], GOOGL: ['#93c5fd', '#2563eb'], GOOG: ['#93c5fd', '#2563eb'],
+    AMZN: ['#fdba74', '#c2410c'], META: ['#a5b4fc', '#4f46e5'], AVGO: ['#fca5a5', '#b91c1c'], TSLA: ['#f9a8d4', '#be185d'],
+    TSM: ['#5eead4', '#0f766e'], AMD: ['#f0abfc', '#a21caf'],
+  };
+  const PALETTE = [['#d8b4fe', '#7e22ce'], ['#93c5fd', '#1d4ed8'], ['#86efac', '#15803d'], ['#fda4af', '#be123c'], ['#fde68a', '#b45309'], ['#5eead4', '#0f766e']];
+  function kindOf(q) {
+    const s = (q.symbol || '').toUpperCase(), l = (q.label || '') + ' ' + (q.name || '');
+    if (/BTC/.test(s) || /bitcoin/i.test(l)) return 'btc';
+    if (/ETH/.test(s) || /\bether/i.test(l)) return 'eth';
+    if (/^@GC|GOLD|XAU/.test(s) || /^or\b|\bgold\b/i.test(l)) return 'gold';
+    if (/^@(CL|LCO|BZ)/.test(s) || /pétrole|petrole|brent|wti|crude/i.test(l)) return 'oil';
+    if (q.group === 'energy') return 'energy';
+    if (q.group === 'indices') return 'index';
+    return 'stock';
+  }
+  const tickerText = q => (q.symbol || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
+  function glossy(q) {
+    const k = kindOf(q), el = h('span', { class: 'ico' });
+    let hue;
+    if (k === 'stock') {
+      hue = STOCK[(q.symbol || '').toUpperCase()];
+      if (!hue) { let x = 0; for (const c of q.symbol || '') x = (x * 31 + c.charCodeAt(0)) >>> 0; hue = PALETTE[x % PALETTE.length]; }
+      el.append(h('span', { class: 'ico-t' }, tickerText(q)));
+    } else {
+      hue = KIND[k].h;
+      el.append(icon(KIND[k].icon, 19, 2));
+    }
+    el.style.setProperty('--h1', hue[0]);
+    el.style.setProperty('--h2', hue[1]);
+    return el;
+  }
+  function squareIcon(name, color) {
+    const el = h('span', { class: 'sq' }, icon(name, 17));
+    el.style.setProperty('--c', color);
+    return el;
+  }
+  const subText = q => [q.name && q.name !== q.label ? q.name : null, isIndex(q) ? t('index') : q.currency].filter(Boolean).join(' · ');
+
+  /* ── Courbes ── */
+  function monotone(pts) {   // Fritsch–Carlson : pas de dépassement
+    const n = pts.length; if (n < 2) return '';
+    const dx = [], m = [], t = [];
+    for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0] || 1e-6; m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (let i = 1; i < n - 1; i++) t[i] = m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (m[i] === 0) { t[i] = t[i + 1] = 0; continue; }
+      const a = t[i] / m[i], b = t[i + 1] / m[i], s = a * a + b * b;
+      if (s > 9) { const k = 3 / Math.sqrt(s); t[i] = k * a * m[i]; t[i + 1] = k * b * m[i]; }
+    }
+    const r = v => Math.round(v * 100) / 100;
+    let d = `M${r(pts[0][0])},${r(pts[0][1])}`;
+    for (let i = 0; i < n - 1; i++) {
+      const hh = dx[i] / 3;
+      d += `C${r(pts[i][0] + hh)},${r(pts[i][1] + t[i] * hh)} ${r(pts[i + 1][0] - hh)},${r(pts[i + 1][1] - t[i + 1] * hh)} ${r(pts[i + 1][0])},${r(pts[i + 1][1])}`;
+    }
+    return d;
+  }
+  function lttb(data, threshold) {   // décimation qui garde la forme (x = index d'origine)
+    const n = data.length;
+    if (threshold >= n || threshold < 3) return data;
+    const out = [data[0]], every = (n - 2) / (threshold - 2);
+    let a = 0;
+    for (let i = 0; i < threshold - 2; i++) {
+      const s = Math.floor((i + 1) * every) + 1, e = Math.min(Math.floor((i + 2) * every) + 1, n);
+      let ax = 0, ay = 0;
+      for (let j = s; j < e; j++) { ax += j; ay += data[j].c; }
+      const len = Math.max(1, e - s); ax /= len; ay /= len;
+      const rs = Math.floor(i * every) + 1, re = Math.floor((i + 1) * every) + 1;
+      let best = -1, pick = rs;
+      for (let j = rs; j < re; j++) {
+        const ar = Math.abs((a - ax) * (data[j].c - data[a].c) - (a - j) * (ay - data[a].c));
+        if (ar > best) { best = ar; pick = j; }
+      }
+      out.push(data[pick]); a = pick;
+    }
+    out.push(data[n - 1]);
+    return out;
+  }
+  const niceStep = x => { const p = 10 ** Math.floor(Math.log10(x)); const m = x / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+
+  /* Redessin sans animation au redimensionnement (pixels réels, pas de preserveAspectRatio=none). */
+  const ro = new ResizeObserver(entries => {
+    for (const en of entries) {
+      const host = en.target, w = Math.round(en.contentRect.width);
+      if (!host._render || !w) continue;
+      if (Math.abs(w - (host._w || 0)) > 2) host._render(false);
+    }
+  });
+  const observe = (host, fn) => { host._render = fn; ro.observe(host); };
+
+  function drawSpark(host, q, anim) {
+    host.replaceChildren();
+    const W = host.clientWidth, H = host.clientHeight - (parseFloat(getComputedStyle(host).paddingTop) || 0);
+    host._w = W;
+    const vals = (q.spark || []).filter(fin);
+    if (!W || H <= 0 || vals.length < 2) return;
+    let mn = Math.min(...vals), mx = Math.max(...vals);
+    if (mx - mn < 1e-9) { mx += 1; mn -= 1; }
+    const pad = 2, n = vals.length;
+    const x = i => pad + i * (W - 2 * pad) / (n - 1), y = v => pad + (1 - (v - mn) / (mx - mn)) * (H - 2 * pad);
+    const d = monotone(vals.map((v, i) => [x(i), y(v)]));
+    const dir = dirOf(q.changePct), id = 'sg' + (++gid);
+    const svg = S('svg', { width: W, height: H, class: 'spk ' + dir, 'aria-hidden': 'true' });
+    const lg = S('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 }, S('defs', null, svg));
+    S('stop', { offset: '0%', style: 'stop-color:var(--c);stop-opacity:.24' }, lg);
+    S('stop', { offset: '100%', style: 'stop-color:var(--c);stop-opacity:0' }, lg);
+    const ref = prevClose(q);
+    if (fin(ref) && ref > mn && ref < mx) S('line', { x1: 0, x2: W, y1: y(ref), y2: y(ref), class: 'sb' }, svg);
+    const area = S('path', { d: `${d}L${x(n - 1)},${H}L${x(0)},${H}Z`, fill: `url(#${id})` }, svg);
+    const line = S('path', { d, class: 'sl' }, svg);
+    S('circle', { cx: x(n - 1), cy: y(vals[n - 1]), r: 2.4, style: 'fill:var(--c)' }, svg);
+    host.append(svg);
+    if (anim && !reduce.matches) {
+      const len = line.getTotalLength();
+      line.style.strokeDasharray = len;
+      line.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 1000, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards', delay: 120 })
+        .finished.then(() => { line.style.strokeDasharray = ''; }).catch(() => {});
+      area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 450, fill: 'backwards' });
+    }
+  }
+
+  /* ── Historiques (API de graphique) ── */
+  const RANGE_IDS = ['1D', '5D', '1M', '6M', '1Y', '5Y'];
+  const RANGES = RANGE_IDS.map((r, i) => [r, t('ranges')[i]]);
+  const RANGE_LONG = Object.fromEntries(RANGE_IDS.map((r, i) => [r, t('rangeLong')[i]]));
+  const TTL = { '1D': 60e3, '5D': 300e3 };
+  const chartCache = new Map(), inflight = new Map();
+  function getChart(sym, r) {
+    const k = sym + '|' + r, c = chartCache.get(k);
+    if (c && Date.now() - c.at < (TTL[r] || 1800e3)) return Promise.resolve(c.pts);
+    if (inflight.has(k)) return inflight.get(k);
+    const p = fetch(`api/chart?s=${encodeURIComponent(sym)}&r=${encodeURIComponent(r)}`, { cache: 'no-store' })
+      .then(async res => {
+        let j = null;
+        try { j = await res.json(); } catch { /* corps illisible */ }
+        if (!res.ok || !Array.isArray(j)) throw new Error((j && typeof j.error === 'string' && j.error) || t('http') + res.status);
+        const pts = j.filter(p => p && fin(+p.t) && fin(+p.c)).map(p => ({ t: +p.t, c: +p.c })).sort((a, b) => a.t - b.t);
+        chartCache.set(k, { at: Date.now(), pts });
+        return pts;
+      })
+      .finally(() => inflight.delete(k));
+    inflight.set(k, p);
+    return p;
+  }
+  function xTicks(raw, range, X, maxX) {
+    const D = t => new Date(t);
+    let key, lab;
+    switch (range) {
+      case '1D': key = t => D(t).getHours(); lab = fHM; break;
+      case '5D': key = t => D(t).toDateString(); lab = t => df({ weekday: 'short', day: 'numeric' }).format(t); break;
+      case '1M': key = t => { const d = D(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7).toDateString(); }; lab = fDay; break;
+      case '5Y': key = t => D(t).getFullYear(); lab = t => String(D(t).getFullYear()); break;
+      default: key = t => D(t).getFullYear() * 12 + D(t).getMonth(); lab = t => D(t).getMonth() === 0 ? String(D(t).getFullYear()) : df({ month: 'short' }).format(t);
+    }
+    const out = [];
+    let prev = key(raw[0].t), last = -1e9;
+    for (let j = 1; j < raw.length; j++) {
+      const k = key(raw[j].t);
+      if (k === prev) continue;
+      prev = k;
+      const x = X(j);
+      if (x - last >= 64 && x > 24 && x < maxX - 24) { out.push([x, lab(raw[j].t)]); last = x; }
+    }
+    return out;
+  }
+  const fTip = (range, t) => range === '1D' ? fDay(t) + ' · ' + fHM(t)
+    : range === '5D' ? df({ weekday: 'short', day: 'numeric', month: 'short' }).format(t) + ' · ' + fHM(t)
+    : df({ day: 'numeric', month: 'short', year: 'numeric' }).format(t);
+
+  function drawChart(P, host, anim) {
+    host.replaceChildren();
+    const W = host.clientWidth, H = host.clientHeight;
+    host._w = W;
+    if (!W || !H) return;
+    if (!P.raw) {
+      if (P.err) {
+        const btn = h('button', { type: 'button', class: 'btn-s' }, t('retry'));
+        btn.addEventListener('click', () => { chartCache.delete(P.q.symbol + '|' + P.range); P.load(true); });
+        host.append(h('div', { class: 'cmsg' }, h('div', null, h('b', null, t('noHistory')), h('small', null, P.err), btn)));
+      } else host.append(h('div', { class: 'cskel' }));
+      return;
+    }
+    const raw = P.raw, n = raw.length;
+    if (n < 2) { host.append(h('div', { class: 'cmsg' }, t('noData'))); return; }
+
+    const pad = { l: 2, r: 62, t: 14, b: 26 };
+    const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+    const dec = lttb(raw, Math.max(40, Math.round(iw / 3.2)));
+    let mn = Infinity, mx = -Infinity;
+    for (const p of raw) { if (p.c < mn) mn = p.c; if (p.c > mx) mx = p.c; }
+    const ref = P.range === '1D' ? prevClose(P.q) : null;
+    const showRef = fin(ref) && Math.abs(ref - (mn + mx) / 2) < (mx - mn) * 3 + Math.abs(mx) * .02;
+    if (showRef) { mn = Math.min(mn, ref); mx = Math.max(mx, ref); }
+    const span = (mx - mn) || Math.abs(mx) * .01 || 1;
+    const lo = mn - span * .08, hi = mx + span * .1;
+    const X = i => pad.l + i * iw / (n - 1);
+    const Y = v => pad.t + (1 - (v - lo) / (hi - lo)) * ih;
+
+    const svg = S('svg', { width: W, height: H, role: 'img', 'aria-label': `${P.q.label} · ${RANGE_LONG[P.range]}` });
+    const id = 'ca' + (++gid);
+    const lg = S('linearGradient', { id, x1: 0, x2: 0, y1: 0, y2: 1 }, S('defs', null, svg));
+    S('stop', { offset: '0%', style: 'stop-color:var(--accent);stop-opacity:.34' }, lg);
+    S('stop', { offset: '55%', style: 'stop-color:var(--accent);stop-opacity:.09' }, lg);
+    S('stop', { offset: '100%', style: 'stop-color:var(--accent);stop-opacity:0' }, lg);
+
+    const step = niceStep((hi - lo) / 4);
+    const dg = step < 0.1 ? 3 : step < 1 ? 2 : step < 10 ? 1 : 0;
+    const tf = nf({ minimumFractionDigits: dg, maximumFractionDigits: dg });
+    for (let k = Math.ceil(lo / step); k * step <= hi; k++) {
+      const v = k * step, yy = Y(v);
+      S('line', { x1: pad.l, x2: W - pad.r + 6, y1: yy, y2: yy, class: 'gridl' }, svg);
+      S('text', { x: W - pad.r + 12, y: yy + 3.5, class: 'axis' }, svg).textContent = minus(tf.format(v));
+    }
+    for (const [xx, l] of xTicks(raw, P.range, X, W - pad.r)) S('text', { x: xx, y: H - 6, 'text-anchor': 'middle', class: 'axis' }, svg).textContent = l;
+    if (showRef) {
+      const yr = Y(ref);
+      S('line', { x1: pad.l, x2: W - pad.r + 6, y1: yr, y2: yr, class: 'refl' }, svg);
+      S('text', { x: pad.l + 6, y: yr - 7, class: 'axis ref-lab' }, svg).textContent = t('prevClose') + ' ' + fPrice(P.q, ref);
+    }
+    const pts = dec.map(p => [X(p.i), Y(p.c)]);
+    const d = monotone(pts);
+    const area = S('path', { d: `${d}L${X(n - 1)},${pad.t + ih}L${X(0)},${pad.t + ih}Z`, fill: `url(#${id})` }, svg);
+    const glow = S('path', { d, class: 'ln-glow' }, svg);
+    const line = S('path', { d, class: 'ln' }, svg);
+    const lx = X(n - 1), ly = Y(raw[n - 1].c);
+    const lastG = S('g', null, svg);
+    if (P.range === '1D' && P.q.status === 'REG_MKT') S('circle', { cx: lx, cy: ly, r: 4, class: 'lpulse' }, lastG);
+    S('circle', { cx: lx, cy: ly, r: 4.2, class: 'ldot' }, lastG);
+
+    // survol : ligne-guide + bulle
+    const guide = S('line', { y1: pad.t, y2: pad.t + ih, class: 'guide', opacity: 0 }, svg);
+    const hd = S('circle', { r: 4.5, class: 'hdot', opacity: 0 }, svg);
+    S('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' }, svg);
+    const tD = h('div', { class: 'td' }), tV = h('div', { class: 'tv' }), tC = h('div', { class: 'tc' });
+    const tip = h('div', { class: 'tip' }, tD, tV, tC);
+    const xs = dec.map(p => X(p.i)), base = showRef ? ref : raw[0].c;
+    svg.addEventListener('pointermove', e => {
+      const r = svg.getBoundingClientRect(), mxp = e.clientX - r.left;
+      let a = 0, b = xs.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (xs[m] < mxp) a = m; else b = m; }
+      const k = mxp - xs[a] < xs[b] - mxp ? a : b, p = dec[k], px = xs[k], py = Y(p.c);
+      guide.setAttribute('x1', px); guide.setAttribute('x2', px); guide.setAttribute('opacity', 1);
+      hd.setAttribute('cx', px); hd.setAttribute('cy', py); hd.setAttribute('opacity', 1);
+      tD.textContent = fTip(P.range, p.t);
+      tV.textContent = fPrice(P.q, p.c);
+      const ch = (p.c / base - 1) * 100;
+      tC.textContent = fPct(ch) + (showRef ? t('vsPrev') : t('overPeriod'));
+      tC.className = 'tc ' + dirOf(ch);
+      const tw = tip.offsetWidth, th = tip.offsetHeight;
+      let left = px + 14;
+      if (left + tw > W) left = px - 14 - tw;
+      tip.style.transform = `translate(${Math.max(0, left)}px,${Math.max(0, Math.min(H - th, py - th - 12))}px)`;
+      tip.style.opacity = 1;
+    });
+    svg.addEventListener('pointerleave', () => { guide.setAttribute('opacity', 0); hd.setAttribute('opacity', 0); tip.style.opacity = 0; });
+
+    host.append(svg, tip);
+    if (anim && !reduce.matches) {
+      for (const p of [line, glow]) {
+        const len = p.getTotalLength();
+        p.style.strokeDasharray = len;
+        p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 1200, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'backwards' })
+          .finished.then(() => { p.style.strokeDasharray = ''; }).catch(() => {});
+      }
+      area.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 350, fill: 'backwards' });
+      lastG.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 1050, fill: 'backwards' });
+    }
+  }
+
+  /* ── Panneau « cours + courbe à plages + chiffres clés » ── */
+  const panels = new Set(), updaters = new Set();
+  function renderStats(box, q) {
+    const items = [
+      [t('sOpen'), fPrice(q, q.open)], [t('sHigh'), fPrice(q, q.high)], [t('sLow'), fPrice(q, q.low)],
+      [t('prevClose'), fPrice(q, prevClose(q))],
+    ];
+    const vol = fVol(parseAbbr(q.volume)); if (vol) items.push([t('sVolume'), vol]);
+    const cap = fCap(q, parseAbbr(q.marketCap)); if (cap) items.push([t('sCap'), cap]);
+    const lo = posNum(q.yearLow), hi = posNum(q.yearHigh);
+    const sig = items.map(i => i[0]).join('|') + (lo && hi && hi > lo ? '|wk' : '|nowk');
+    if (box._sig !== sig) {
+      box._sig = sig;
+      box.replaceChildren();
+      for (const [l] of items) box.append(h('div', { class: 'stat' }, h('span', null, l), h('b')));
+      const wk = h('div', { class: 'stat wk' }, h('span', { class: 'wkh' }, t('s52'), h('em')));
+      if (lo && hi && hi > lo) wk.append(h('div', { class: 'wkbar' }, h('i')), h('div', { class: 'wklab' }, h('span'), h('span')));
+      else wk.append(h('b', null, '—'));
+      box.append(wk);
+    }
+    const cells = $$('.stat:not(.wk) > b', box);
+    items.forEach(([, v], i) => { if (cells[i]) cells[i].textContent = v; });
+    const bar = $('.wkbar', box);
+    if (bar) {
+      const x = fin(q.price) ? Math.min(1, Math.max(0, (q.price - lo) / (hi - lo))) : .5;
+      bar.style.setProperty('--x', (x * 100).toFixed(2) + '%');
+      bar.title = t('wkPos', Math.round(x * 100));
+      const [l, r] = $('.wklab', box).children;
+      l.textContent = fPrice(q, lo); r.textContent = fPrice(q, hi);
+      const m = $('.wkh em', box);
+      const dist = fin(q.price) ? fPct((q.price / hi - 1) * 100) : '';
+      m.replaceChildren(dist, dist ? h('span', { class: 'wkx' }, t('fromHigh')) : '');
+      m.title = dist ? dist + t('fromHigh52') : '';
+    }
+  }
+
+  function ChartPanel(root, o) {
+    const P = { q: o.quote, root, loaded: false, tok: 0, raw: null, err: null };
+    P.range = store.get('range:' + o.key) || '1D';
+    if (!RANGE_LONG[P.range]) P.range = '1D';
+    root.classList.add('cp', 'cp-' + o.size);
+    const main = h('div', { class: 'cp-main' });
+    const status = h('span', { class: 'status' });
+    P.statusEl = status;
+    let sw = null, ico = null, name = null, sub = null;
+    if (o.head !== false) {
+      const head = h('div', { class: 'cp-head' });
+      if (o.switcher && o.switcher.length > 1) {
+        sw = h('div', { class: 'chips', role: 'group', 'aria-label': t('indexShown') });
+        for (const q of o.switcher) {
+          const b = h('button', { type: 'button', class: 'chip-btn', 'data-sym': q.symbol, 'aria-pressed': String(q.symbol === P.q.symbol) }, q.label);
+          b.addEventListener('click', () => { const nq = state.bySym.get(q.symbol); if (nq && nq.symbol !== P.q.symbol) P.setQuote(nq); });
+          sw.append(b);
+        }
+        head.append(sw);
+      } else {
+        ico = h('span', { style: 'display:contents' });
+        name = h('h2', { class: 'cp-name' });
+        sub = h('div', { class: 'cp-sub' });
+        head.append(h('div', { class: 'cp-id' }, ico, h('div', { style: 'min-width:0' }, name, sub)));
+      }
+      head.append(status);
+      main.append(head);
+    }
+    const price = counter(v => fPrice(P.q, v), 'cp-price');
+    const delta = h('span', { class: 'delta' });
+    const meta = h('span', { class: 'cp-meta' });
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t('chartRange') });
+    for (const [r, l] of RANGES) {
+      const b = h('button', { type: 'button', 'data-r': r, 'aria-pressed': String(r === P.range), title: RANGE_LONG[r] }, l);
+      b.addEventListener('click', () => P.setRange(r));
+      seg.append(b);
+    }
+    const perf = h('div', { class: 'perf' });
+    const host = h('div', { class: 'chart-host' });
+    main.append(h('div', { class: 'cp-quote' }, h('div', null, price, h('div', { class: 'cp-row' }, delta, meta)), h('div', { class: 'cp-tools' }, seg, perf)), host);
+    const stats = h('div', { class: 'cp-stats' });
+    root.append(main, stats);
+
+    function updatePerf() {
+      let v;
+      if (P.range === '1D') v = P.q.changePct;
+      else if (P.raw && P.raw.length > 1 && P.raw[0].c) v = (P.raw[P.raw.length - 1].c / P.raw[0].c - 1) * 100;
+      perf.replaceChildren(RANGE_LONG[P.range] + t('colon').trimEnd(), h('b', { class: dirOf(v) }, fPct(v)));
+    }
+    function fill(anim) {
+      const q = P.q, old = price._v;
+      price.set(q.price, anim);
+      if (anim) flash(price, old, q.price);
+      setDelta(delta, q, 'both');
+      meta.textContent = sessionText(q);
+      setStatus(status, q);
+      if (name) { name.textContent = q.label; sub.textContent = subText(q); ico.replaceChildren(glossy(q)); }
+      renderStats(stats, q);
+      updatePerf();
+    }
+    P.render = anim => drawChart(P, host, anim);
+    P.load = (anim, quiet) => {
+      const tok = ++P.tok;
+      P.loaded = true;
+      if (!quiet) host.classList.add('loading');
+      if (!P.raw && !quiet) P.render(false);
+      getChart(P.q.symbol, P.range).then(pts => {
+        if (tok !== P.tok) return;
+        const same = quiet && P.rawPts === pts;
+        P.rawPts = pts; P.raw = pts.map((p, i) => ({ i, t: p.t, c: p.c })); P.err = null;
+        host.classList.remove('loading');
+        if (!same) P.render(anim);
+        updatePerf();
+      }).catch(e => {
+        if (tok !== P.tok) return;
+        host.classList.remove('loading');
+        if (quiet && P.raw) return;
+        P.raw = null; P.rawPts = null; P.err = (e && e.message) || t('netErr');
+        P.render(false); updatePerf();
+      });
+    };
+    P.setRange = r => {
+      if (r === P.range) return;
+      P.range = r;
+      store.set('range:' + o.key, r);
+      $$('button', seg).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === r)));
+      P.load(true);
+    };
+    P.setQuote = q => {
+      P.q = q;
+      if (sw) $$('button', sw).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sym === q.symbol)));
+      P.raw = null; P.rawPts = null; P.err = null;
+      fill(true);
+      P.load(true);
+      if (o.onQuote) o.onQuote(q);
+    };
+    P.update = (bySym, anim) => { const q = bySym.get(P.q.symbol); if (q) { P.q = q; fill(anim); } };
+    P.dispose = () => { panels.delete(P); updaters.delete(P.update); ro.unobserve(host); };
+    observe(host, P.render);
+    panels.add(P);
+    updaters.add(P.update);
+    fill(false);
+    return P;
+  }
+
+  /* ── État ── */
+  const state = { snap: null, bySym: new Map(), sig: '', newsSig: '', lastOk: 0 };
+  const groupItems = id => { const g = state.snap && state.snap.groups.find(g => g.id === id); return g ? g.items : []; };
+  const allQuotes = () => state.snap ? state.snap.groups.flatMap(g => g.items) : [];
+  /* Groupes qui ont leur mise en page ; tout autre groupe de la liste suivie reçoit un onglet générique. */
+  const KNOWN = ['indices', 'tech', 'crypto', 'energy', 'commodities'];
+  const FIXED = ['apercu', 'tech', 'crypto', 'matieres', 'actus'];
+  const HAS_NEWS = CFG.feeds !== 0;
+  let VIEWS = FIXED.slice();   // recalculé à chaque changement de la liste suivie
+  let current = null;
+  const viewId = g => 'g-' + String(g.id).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const otherGroups = () => state.snap ? state.snap.groups.filter(g => !KNOWN.includes(g.id) && g.items.length) : [];
+  const groupName = id => STR[LANG].groups[id] || (id ? id[0].toUpperCase() + id.slice(1) : '');
+  const groupTitle = g => STR[LANG].groups[g.id] || g.title || groupName(g.id);
+
+  /* Onglets : ceux des groupes absents sont masqués, ceux des groupes libres créés avant « Actualités ». */
+  function syncTabs() {
+    const tabs = $('#tabs'), views = $('#views');
+    $$('[data-dyn]').forEach(el => el.remove());
+    const present = {
+      apercu: true,
+      tech: groupItems('tech').length > 0,
+      crypto: groupItems('crypto').length + groupItems('energy').length > 0,
+      matieres: groupItems('commodities').length > 0,
+      actus: HAS_NEWS,
+    };
+    const list = [];
+    for (const v of FIXED) {
+      if (v === 'actus') {
+        for (const g of otherGroups()) {
+          const id = viewId(g);
+          if (list.includes(id)) continue;
+          tabs.insertBefore(h('a', { class: 'tab', role: 'tab', id: 'tab-' + id, href: '#' + id, 'data-nav': id, 'aria-controls': 'view-' + id, 'data-dyn': '' }, groupTitle(g)), $('#tab-actus'));
+          views.insertBefore(h('section', { class: 'view', id: 'view-' + id, role: 'tabpanel', 'aria-labelledby': 'tab-' + id, 'data-dyn': '', hidden: true }), $('#view-actus'));
+          list.push(id);
+        }
+      }
+      $('#tab-' + v).hidden = !present[v];
+      if (present[v]) list.push(v);
+    }
+    VIEWS = list;
+  }
+  function setView(name) {
+    $$('.view').forEach(el => { el.hidden = el.id !== 'view-' + name; });
+    current = name;
+    $$('.tab').forEach(a => {
+      const on = a.dataset.nav === name;
+      a.setAttribute('aria-selected', String(on));
+      a.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  /* Carte KPI (halo violet dans le coin) */
+  function kpiCard({ q, iconName, color, label, value, sub, spark, onOpen }) {
+    const el = h('article', { class: 'card kpi halo' + (onOpen ? ' click' : ''), 'data-anim': '' });
+    if (onOpen) { el.tabIndex = 0; el.setAttribute('role', 'button'); el.addEventListener('click', onOpen); keyActivate(el); }
+    const dl = h('span', { class: 'delta' });
+    const lab = h('div', { class: 'kpi-lab' });
+    el.append(h('div', { class: 'kpi-top' }, squareIcon(iconName, color), dl), value, lab);
+    let sp = null;
+    if (spark) { sp = h('div', { class: 'spark', 'data-spark': '' }); el.append(sp); }
+    el._parts = { dl, lab, sp };
+    return el;
+  }
+  function quoteKpi(q) {
+    const K = KIND[kindOf(q)] || KIND.index;
+    const ref = { q };
+    const val = counter(v => fPrice(ref.q, v), 'kpi-val');
+    const el = kpiCard({ q, iconName: K.icon, color: K.c, value: val, spark: true, onOpen: () => openSheet(ref.q.symbol, el) });
+    const { dl, lab, sp } = el._parts;
+    observe(sp, anim => drawSpark(sp, ref.q, anim));
+    const upd = (bySym, anim) => {
+      const nq = bySym.get(q.symbol); if (!nq) return;
+      ref.q = nq;
+      const old = val._v; val.set(nq.price, anim); if (anim) flash(val, old, nq.price);
+      setDelta(dl, nq, 'pct');
+      lab.replaceChildren(nq.label, h('small', null, ' · ' + (isIndex(nq) ? t('indexLower') : nq.currency || '')));
+      el.setAttribute('aria-label', `${nq.label}, ${fPrice(nq, nq.price)}, ${fPct(nq.changePct)}. ${t('openDetail')}`);
+      if (anim) drawSpark(sp, nq, false);
+    };
+    updaters.add(upd);
+    upd(state.bySym, false);
+    return el;
+  }
+  function heatTile(q) {
+    const t = h('button', { type: 'button', class: 'hm-t' });
+    const l = h('span', { class: 'hm-l' }), p = h('span', { class: 'hm-p' }), v = h('span', { class: 'hm-v' });
+    t.append(l, h('span', { class: 'hm-bot' }, p, v));
+    t.addEventListener('click', () => openSheet(q.symbol, t));
+    const upd = bySym => {
+      const nq = bySym.get(q.symbol); if (!nq) return;
+      const pct = nq.changePct, dir = dirOf(pct), a = .07 + .33 * Math.min(1, Math.abs(pct || 0) / 4);
+      l.textContent = nq.label; p.textContent = fPct(pct); p.className = 'hm-p ' + dir; v.textContent = fPrice(nq, nq.price);
+      t.style.setProperty('--t', dir === 'flat' ? 'var(--inset)' : dir === 'up' ? `rgba(52,211,153,${a.toFixed(3)})` : `rgba(248,113,113,${a.toFixed(3)})`);
+      t.setAttribute('aria-label', `${nq.label} ${fPct(pct)}, ${fPrice(nq, nq.price)}`);
+    };
+    updaters.add(upd);
+    upd(state.bySym);
+    return t;
+  }
+  function techCard(q, idx) {
+    const ref = { q };
+    const el = h('article', { class: 'card tcard click', 'data-anim': '', tabindex: '0', role: 'button', 'data-sym': q.symbol, 'data-idx': idx });
+    const name = h('div', { class: 'tc-name' }), sym = h('div', { class: 'tc-sym' }), dl = h('span', { class: 'delta' });
+    const sp = h('div', { class: 'spark', 'data-spark': '' });
+    const pr = counter(v => fPrice(ref.q, v), 'tc-price');
+    el.append(h('div', { class: 'tc-top' }, glossy(q), dl), h('div', null, name, sym), sp, pr);
+    el.addEventListener('click', () => openSheet(q.symbol, el));
+    keyActivate(el);
+    observe(sp, anim => drawSpark(sp, ref.q, anim));
+    const upd = (bySym, anim) => {
+      const nq = bySym.get(q.symbol); if (!nq) return;
+      ref.q = nq;
+      name.textContent = nq.label;
+      const cap = fCap(nq, parseAbbr(nq.marketCap));
+      sym.textContent = (nq.symbol || '') + (cap ? t('capShort') + cap : '');
+      sym.title = cap ? t('capFull') + cap : '';
+      setDelta(dl, nq, 'pct');
+      const old = pr._v; pr.set(nq.price, anim); if (anim) flash(pr, old, nq.price);
+      el.setAttribute('aria-label', `${nq.label}, ${fPrice(nq, nq.price)}, ${fPct(nq.changePct)}. ${t('openDetail')}`);
+      if (anim) drawSpark(sp, nq, false);
+    };
+    updaters.add(upd);
+    upd(state.bySym, false);
+    return el;
+  }
+
+  /* ── Vues ── */
+  function buildOverview() {
+    const v = $('#view-apercu'), grid = h('div', { class: 'grid' });
+    v.replaceChildren(grid);
+    const idx = groupItems('indices');
+    const heroQ = idx.find(q => q.symbol === '.SPX') || idx.find(q => /s&p/i.test(q.label)) || idx[0] || allQuotes()[0];
+    let kq = [...groupItems('crypto'), ...groupItems('energy'), ...groupItems('commodities')];
+    if (!kq.length) kq = otherGroups().flatMap(g => g.items).filter(q => q !== heroQ);
+    kq = kq.slice(0, 6);
+    if (heroQ) {
+      const hero = h('article', { class: 'card ov-hero halo halo-l' + (kq.length ? '' : ' span12'), 'data-anim': '' });
+      const order = [heroQ, ...idx.filter(q => q !== heroQ)];
+      ChartPanel(hero, { quote: heroQ, size: 'hero', key: 'hero', switcher: idx.includes(heroQ) && idx.length > 1 ? order : null });
+      grid.append(hero);
+    }
+    if (kq.length) {
+      const kp = h('div', { class: 'ov-kpis' });
+      kq.forEach(q => kp.append(quoteKpi(q)));
+      grid.append(kp);
+    }
+    const tech = groupItems('tech');
+    if (tech.length) {
+      const bl = h('span'), bu = h('i', { class: 'bu' }), bd = h('i', { class: 'bd' }), bf = h('i', { class: 'bf' });
+      const hm = h('div', { class: 'hm' });
+      tech.forEach(q => hm.append(heatTile(q)));
+      const card = h('article', { class: 'card ov-heat' + (HAS_NEWS ? '' : ' span12'), 'data-anim': '' },
+        h('div', { class: 'chead' }, h('div', null, h('h2', null, t('bigTech')), h('p', null, t('lastSession'))), h('a', { class: 'link', href: '#tech' }, t('seeAll'), icon('right', 14))),
+        hm, h('div', { class: 'breadth-row' }, bl, h('div', { class: 'breadth', 'aria-hidden': 'true' }, bu, bf, bd)));
+      updaters.add(bySym => {
+        const qs = tech.map(q => bySym.get(q.symbol)).filter(Boolean);
+        const up = qs.filter(q => dirOf(q.changePct) === 'up').length, dn = qs.filter(q => dirOf(q.changePct) === 'down').length;
+        bl.textContent = t('breadth', up, dn);
+        bu.style.flexGrow = up; bd.style.flexGrow = dn; bf.style.flexGrow = qs.length - up - dn;
+      });
+      grid.append(card);
+    }
+    if (HAS_NEWS) grid.append(h('article', { class: 'card ov-ft' + (tech.length ? '' : ' span12'), 'data-anim': '' },
+      h('div', { class: 'chead' }, h('div', null, h('h2', { id: 'ft-top-title' }, t('top')), h('p', { id: 'ft-top-sub' }, '\u00a0')), h('a', { class: 'link', href: '#actus' }, t('readAll'), icon('right', 14))),
+      h('div', { class: 'ftlist', id: 'ft-top' })));
+    for (const g of otherGroups()) {
+      const hm = h('div', { class: 'hm' });
+      g.items.forEach(q => hm.append(heatTile(q)));
+      grid.append(h('article', { class: 'card ov-other', 'data-anim': '' },
+        h('div', { class: 'chead' }, h('div', null, h('h2', null, groupTitle(g)), h('p', null, t('lastSession'))), h('a', { class: 'link', href: '#' + viewId(g) }, t('seeAll'), icon('right', 14))),
+        hm));
+    }
+  }
+
+  /* Grille de cartes d'un groupe : tri, moyenne, plus forte hausse et plus forte baisse. */
+  const sorts = new Map();
+  function sortGrid(view, anim) {
+    const root = $('#view-' + view), tg = root && $('.tgrid', root); if (!tg) return;
+    const mode = sorts.get(view) || 'list';
+    const cards = [...tg.children];
+    const first = new Map(cards.map(c => [c, c.getBoundingClientRect()]));
+    const q = c => state.bySym.get(c.dataset.sym) || {};
+    const key = {
+      list: c => +c.dataset.idx,
+      chg: c => -(fin(q(c).changePct) ? q(c).changePct : -1e9),
+      cap: c => -(parseAbbr(q(c).marketCap) || 0),
+    }[mode] || (c => +c.dataset.idx);
+    const sorted = [...cards].sort((a, b) => key(a) - key(b));
+    if (sorted.every((c, i) => c === cards[i])) return;
+    tg.append(...sorted);
+    if (!anim || reduce.matches || tg.closest('[hidden]')) return;
+    for (const c of sorted) {
+      const f = first.get(c), l = c.getBoundingClientRect(), dx = f.left - l.left, dy = f.top - l.top;
+      if (dx || dy) c.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 600, easing: EASE });
+    }
+  }
+  function buildCards(view, items, o) {
+    const v = $('#view-' + view);
+    if (!v) return;
+    if (!items.length) { v.replaceChildren(emptyBox()); return; }
+    const hasCap = items.some(q => parseAbbr(q.marketCap) > 0);
+    let mode = store.get('sort:' + view) || (view === 'tech' && store.get('techSort')) || 'list';
+    if (mode === 'cap' && !hasCap) mode = 'list';
+    sorts.set(view, mode);
+    const sub = h('p');
+    const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t('sort') });
+    for (const [k, l] of [['list', t('sortList')], ['chg', t('sortChg')], ...(hasCap ? [['cap', t('sortCap')]] : [])]) {
+      const b = h('button', { type: 'button', 'data-k': k, 'aria-pressed': String(k === mode) }, l);
+      b.addEventListener('click', () => {
+        sorts.set(view, k); store.set('sort:' + view, k);
+        $$('button', seg).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.k === k)));
+        sortGrid(view, true);
+      });
+      seg.append(b);
+    }
+    const kr = h('div', { class: 'grid tk-row' + (o.index ? '' : ' three') });
+    if (o.index) { const c = quoteKpi(o.index); c.classList.add('tk-kpi'); kr.append(c); }
+    const mk = (iconName, color, fmt) => {
+      const val = counter(fmt, 'kpi-val');
+      const ref = {};
+      const el = kpiCard({ iconName, color, value: val, onOpen: () => ref.sym && openSheet(ref.sym, el) });
+      el.classList.add('tk-kpi');
+      kr.append(el);
+      return { el, val, ref, ...el._parts };
+    };
+    const avg = mk('gauge', '#d8b4fe', fPct), best = mk('up', 'var(--pos)', fPct), worst = mk('down', 'var(--neg)', fPct);
+    avg.el.classList.remove('click'); avg.el.removeAttribute('role'); avg.el.removeAttribute('tabindex');
+    const tg = h('div', { class: 'tgrid' });
+    items.forEach((q, i) => tg.append(techCard(q, i)));
+    v.replaceChildren(h('header', { class: 'vhead', 'data-anim': '' }, h('div', null, h('h1', null, o.title), sub), seg), kr, tg);
+    updaters.add((bySym, anim) => {
+      const qs = items.map(q => bySym.get(q.symbol)).filter(q => q && fin(q.changePct));
+      if (!qs.length) return;
+      // une capitalisation cumulée n'a de sens que dans une seule devise
+      const cur = qs[0].currency, caps = qs.reduce((sum, q) => sum + (parseAbbr(q.marketCap) || 0), 0);
+      const capTxt = cur && qs.every(q => q.currency === cur) ? fCap({ currency: cur, group: view }, caps) : null;
+      sub.replaceChildren(t('nValues', qs.length), capTxt ? t('capSum') : '', capTxt ? h('b', null, capTxt) : '');
+      const m = qs.reduce((sum, q) => sum + q.changePct, 0) / qs.length;
+      const up = qs.filter(q => dirOf(q.changePct) === 'up').length, dn = qs.filter(q => dirOf(q.changePct) === 'down').length;
+      avg.val.set(m, anim); avg.dl.hidden = true;
+      avg.lab.replaceChildren(o.avgLabel, h('small', null, t('upDown', up, dn)));
+      const sorted = [...qs].sort((a, b) => b.changePct - a.changePct);
+      for (const [c, q, lab] of [[best, sorted[0], t('best')], [worst, sorted[sorted.length - 1], t('worst')]]) {
+        c.ref.sym = q.symbol;
+        c.val.set(q.changePct, anim);
+        c.dl.className = 'delta flat'; c.dl.replaceChildren(fPrice(q, q.price));
+        c.lab.replaceChildren(lab, h('small', null, ' · ' + q.label));
+        c.el.setAttribute('aria-label', `${lab}${t('colon')}${q.label}, ${fPct(q.changePct)}. ${t('openDetail')}`);
+      }
+      if (sorts.get(view) !== 'list') sortGrid(view, anim);
+    });
+  }
+  function buildTech() {
+    const nd = groupItems('indices').find(q => /^\.?NDX$/i.test(q.symbol) || /nasdaq/i.test(q.label));
+    buildCards('tech', groupItems('tech'), { title: t('tabTech'), avgLabel: t('avgTech'), index: nd });
+  }
+  function buildGroup(g) {
+    const id = viewId(g);
+    if (g.items.length > 1) { buildCards(id, g.items, { title: groupTitle(g), avgLabel: t('avgGroup') }); return; }
+    // un seul instrument : sa courbe en grand plutôt qu'une moyenne d'un seul cours
+    const v = $('#view-' + id);
+    if (!v) return;
+    v.replaceChildren(
+      h('header', { class: 'vhead', 'data-anim': '' }, h('div', null, h('h1', null, groupTitle(g)), h('p', null, t('nValues', 1)))),
+      h('div', { class: 'grid' }, panelCard(g.items[0], 'wide', 'span12', 'g:' + g.items[0].symbol)));
+  }
+  function panelCard(q, size, span, key) {
+    const c = h('article', { class: 'card ' + span, 'data-anim': '' });
+    ChartPanel(c, { quote: q, size, key });
+    return c;
+  }
+  function buildCrypto() {
+    const v = $('#view-crypto'), cr = groupItems('crypto'), en = groupItems('energy');
+    if (!cr.length && !en.length) { v.replaceChildren(emptyBox()); return; }
+    const sub = h('p'), grid = h('div', { class: 'grid' });
+    cr.forEach((q, i) => grid.append(panelCard(q, 'card', cr.length % 2 && i === cr.length - 1 ? 'span12' : 'span6', 'c:' + q.symbol)));
+    en.forEach(q => grid.append(panelCard(q, 'wide', 'span12', 'c:' + q.symbol)));
+    v.replaceChildren(h('header', { class: 'vhead', 'data-anim': '' }, h('div', null, h('h1', null, t('tabCrypto')), sub)), grid);
+    updaters.add(bySym => {
+      const parts = [];
+      if (cr.length) parts.push(cr.map(q => q.label).join(t('and')) + t('trade247', cr.length));
+      for (const q of en) { const nq = bySym.get(q.symbol) || q; parts.push(`${nq.label}${t('colon')}${statusOf(nq)[1].toLowerCase()}${nq.currency ? t('inCur', nq.currency) : ''}`); }
+      sub.textContent = parts.join(' · ');
+    });
+  }
+  function buildCommo() {
+    const v = $('#view-matieres'), co = groupItems('commodities');
+    if (!co.length) { v.replaceChildren(emptyBox()); return; }
+    const sub = h('p'), grid = h('div', { class: 'grid' });
+    co.forEach((q, i) => grid.append(i === 0
+      ? panelCard(q, 'wide', 'span12', 'm:' + q.symbol)
+      : panelCard(q, 'card', (co.length - 1) % 2 && i === co.length - 1 ? 'span12' : 'span6', 'm:' + q.symbol)));
+    v.replaceChildren(h('header', { class: 'vhead', 'data-anim': '' }, h('div', null, h('h1', null, t('tabCommo')), sub)), grid);
+    updaters.add(bySym => {
+      const qs = co.map(q => bySym.get(q.symbol) || q);
+      const brent = qs.find(q => /brent/i.test(q.label + q.name)), wti = qs.find(q => /wti/i.test(q.label + q.name));
+      sub.replaceChildren(t('frontMonth'));
+      if (brent && wti && fin(brent.price) && fin(wti.price) && brent.currency === wti.currency) {
+        sub.append(t('spread'), h('b', null, fPrice(brent, brent.price - wti.price)));
+      }
+    });
+  }
+  const emptyBox = () => h('div', { class: 'grid' }, h('div', { class: 'card empty', 'data-anim': '' }, h('b', null, t('emptyGroup')), h('span', null, t('emptyHint'))));
+
+  /* ── Actualités (flux RSS ou Atom choisis dans config.json) ── */
+  const sourcesOf = list => [...new Set(list.map(n => n.source).filter(Boolean))];
+  const pubSpan = n => h('span', { 'data-pub': n.published || 0 }, ago(n.published));
+  function newsMeta(n, extra) {
+    return h('div', { class: 'nmeta' }, h('span', null, n.source ? n.source + ' · ' : '', pubSpan(n)), extra || null);
+  }
+  function renderNews(news, force) {
+    if (!HAS_NEWS) return;
+    const valid = (news || []).filter(n => n && n.title && /^https:\/\//i.test(n.url || ''));
+    const sig = valid.map(n => n.url).join('|');
+    if (!force && sig === state.newsSig) { $$('[data-pub]').forEach(el => { el.textContent = ago(+el.dataset.pub); }); updateNewsSub(valid); return; }
+    state.newsSig = sig;
+    const srcs = sourcesOf(valid), many = srcs.length > 1;
+    const row = (n, i) => h('a', { class: 'fti', href: n.url, title: n.summary || n.title },
+      h('span', { class: 'n' }, String(i + 1).padStart(2, '0')),
+      h('div', null, h('h3', null, n.title), h('div', { class: 'm' }, many && n.source ? n.source + ' · ' : '', pubSpan(n))),
+      h('span', { class: 'go' }, icon('ext', 14)));
+    const top = $('#ft-top');
+    if (top) {
+      top.replaceChildren();
+      valid.slice(0, 5).forEach((n, i) => top.append(row(n, i)));
+      if (!valid.length) top.append(h('div', { class: 'empty', style: 'min-height:120px' }, h('b', null, t('noNewsYet'))));
+    }
+    const v = $('#view-actus');
+    const head = h('header', { class: 'vhead', 'data-anim': '' }, h('div', null, h('h1', null, t('tabNews') + (srcs.length === 1 ? ' · ' + srcs[0] : '')), h('p', { id: 'ft-sub' })));
+    if (!valid.length) { v.replaceChildren(head, h('div', { class: 'grid' }, h('div', { class: 'card empty' }, h('b', null, t('noNews')), h('span', null, t('feedRetry'))))); updateNewsSub(valid); return; }
+    const grid = h('div', { class: 'grid' });
+    const [lead, ...rest] = valid;
+    grid.append(h('a', { class: 'card ft-lead click halo', href: lead.url, 'data-anim': '' },
+      h('span', { class: 'kick' }, icon('news', 14), t('topStory')),
+      h('h2', null, lead.title),
+      lead.summary ? h('p', null, lead.summary) : null,
+      newsMeta(lead, h('span', { class: 'rd' }, t('readArticle'), icon('ext', 13)))));
+    const side = h('div', { class: 'card ft-side ftlist', 'data-anim': '' });
+    rest.slice(0, 4).forEach((n, i) => side.append(row(n, i + 1)));
+    if (rest.length) grid.append(side);
+    rest.slice(4).forEach(n => grid.append(h('a', { class: 'card ft-card click', href: n.url, 'data-anim': '' },
+      h('h3', null, n.title), n.summary ? h('p', null, n.summary) : null, newsMeta(n, h('span', { class: 'rd' }, icon('ext', 13))))));
+    v.replaceChildren(head, grid);
+    updateNewsSub(valid);
+  }
+  function updateNewsSub(valid) {
+    const latest = Math.max(0, ...valid.map(n => n.published || 0)), srcs = sourcesOf(valid);
+    const a = $('#ft-sub'); if (a) a.textContent = t('nArticles', valid.length) + (latest ? t('lastPub', ago(latest)) : '') + t('clickOpens');
+    const tt = $('#ft-top-title'); if (tt) tt.textContent = t('top') + (srcs.length === 1 ? ' · ' + srcs[0] : '');
+    const b = $('#ft-top-sub'); if (b) b.textContent = latest ? t('updatedAgo', ago(latest)) : (srcs.join(', ') || '\u00a0');
+  }
+
+  /* ── Bandeau ── */
+  function buildTicker() {
+    const track = $('#tick-track'), list = allQuotes();
+    const mk = (q, clone) => {
+      const b = h('button', { type: 'button', class: 'ti', 'data-sym': q.symbol, tabindex: clone ? '-1' : null });
+      b.append(h('b', null, q.label), h('span', { class: 'v' }), h('span', { class: 'p' }));
+      b.addEventListener('click', () => openSheet(q.symbol, b));
+      return b;
+    };
+    const g1 = h('div', { class: 'tgroup' }), g2 = h('div', { class: 'tgroup', 'aria-hidden': 'true' });
+    list.forEach(q => { g1.append(mk(q)); g2.append(mk(q, true)); });
+    track.replaceChildren(g1, g2);
+    updateTicker();
+    requestAnimationFrame(() => track.style.setProperty('--dur', Math.max(30, g1.scrollWidth / 42).toFixed(1) + 's'));
+  }
+  function updateTicker() {
+    for (const b of $$('.ti')) {
+      const q = state.bySym.get(b.dataset.sym); if (!q) continue;
+      const dir = dirOf(q.changePct);
+      b.className = 'ti ' + dir;
+      b.querySelector('.v').textContent = fPrice(q, q.price);
+      b.querySelector('.p').replaceChildren(tri(dir), fPct(q.changePct));
+      if (!b.hasAttribute('tabindex')) b.setAttribute('aria-label', `${q.label} ${fPrice(q, q.price)} ${fPct(q.changePct)}${t('detail')}`);
+    }
+  }
+  function updateHeader() {
+    const spx = state.bySym.get('.SPX') || groupItems('indices')[0];
+    const m = $('#mstat');
+    if (spx) {
+      const [cls, label] = statusOf(spx);
+      m.querySelector('.lbl').textContent = spx.symbol === '.SPX' ? 'Wall Street' : spx.label;
+      m.querySelector('.sdot').className = 'sdot ' + cls;
+      m.querySelector('b').textContent = label;
+      m.hidden = false;
+    } else m.hidden = true;
+    const snap = state.snap, at = (snap.updated || 0) * 1000 || Date.now();
+    $('#upd-t').textContent = t('updatedAt') + fHMS(at);
+    $('#upd').classList.remove('stale');
+    const w = $('#upd-warn'), errs = (snap.errors || []).filter(e => typeof e === 'string');
+    w.hidden = !errs.length;
+    if (errs.length) {
+      w.replaceChildren(icon('warn', 13), t('nWarn', errs.length));
+      w.title = errs.join('\n');
+    }
+  }
+
+  /* ── Transitions de vue (flou) ── */
+  function enterView(root) {
+    const items = $$('[data-anim]', root).filter(el => !el.closest('[hidden]'));
+    if (reduce.matches) { items.forEach(el => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 })); return; }
+    items.forEach((el, i) => el.animate(
+      [{ opacity: 0, filter: 'blur(16px)', transform: 'translateY(14px) scale(.985)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }],
+      { duration: 640, delay: Math.min(i, 10) * 55, easing: EASE, fill: 'backwards' }));
+  }
+  function exitView(root) {
+    const items = $$('[data-anim]', root);
+    if (reduce.matches || !items.length) return Promise.resolve();
+    return Promise.all(items.map(el => el.animate([{ opacity: 1, filter: 'blur(0px)' }, { opacity: 0, filter: 'blur(18px)' }],
+      { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {})))
+      .then(() => items.forEach(el => el.getAnimations().forEach(a => a.cancel())));
+  }
+  function onShow(view, anim) {
+    for (const P of panels) if (view.contains(P.root)) { if (!P.loaded) P.load(anim); else P.render(anim); }
+    $$('[data-spark]', view).forEach(sp => sp._render && sp._render(anim));
+    if (anim && !reduce.matches) $$('.cnt', view).forEach(el => { if (fin(el._v)) countTo(el, el._v, true, 0); });
+  }
+  let busy = Promise.resolve();
+  function show(name, { instant = false } = {}) {
+    if (!VIEWS.includes(name)) name = 'apercu';
+    busy = busy.then(async () => {
+      if (name === current) return;
+      const prev = current && $('#view-' + current), next = $('#view-' + name);
+      if (prev && !instant) await exitView(prev);
+      setView(name);
+      placeIndicator(!instant);
+      $('#views').scrollTop = 0;
+      if (state.snap) { onShow(next, !instant); if (!instant) enterView(next); }
+    }).catch(() => {});
+    return busy;
+  }
+  function placeIndicator(anim) {
+    const a = $('.tab[aria-selected="true"]'), ind = $('#tab-ind');
+    if (!a) return;
+    if (!anim) ind.style.transition = 'none';
+    ind.style.transform = `translateX(${a.offsetLeft + a.offsetWidth / 2 - 9}px)`;
+    ind.style.opacity = 1;
+    if (!anim) { void ind.offsetWidth; ind.style.transition = ''; }
+    if (anim) a.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduce.matches ? 'auto' : 'smooth' });
+  }
+  addEventListener('hashchange', () => show(location.hash.slice(1)));
+  new ResizeObserver(() => placeIndicator(false)).observe($('#tabs'));
+  $('#tabs').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tabs = $$('.tab').filter(a => !a.hidden), i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    n.focus(); location.hash = n.dataset.nav;
+  });
+
+  /* ── Fiche détail ── */
+  let SH = null;
+  function openSheet(sym, trigger) {
+    const q = state.bySym.get(sym);
+    if (!q) return;
+    if (SH) { SH.go(q); return; }
+    closeEditor(true);
+    const wrap = $('#sheet'), box = $('#sheet-box');
+    box.getAnimations().forEach(a => a.cancel());
+    box.replaceChildren();
+    box.classList.remove('ed');
+    const ico = h('span', { style: 'display:contents' }), title = h('h2', { id: 'sh-title' }), sub = h('p');
+    const prev = h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('prevInst'), title: t('prevKey') }, icon('left', 18));
+    const next = h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('nextInst'), title: t('nextKey') }, icon('right', 18));
+    const close = h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('closeSheet'), title: t('closeKey') }, icon('close', 18));
+    const nav = h('div', { class: 'sh-nav' });
+    const body = h('div', { 'data-anim': '' });
+    box.append(h('header', { class: 'sh-head', 'data-anim': '' }, ico, h('div', { class: 'sh-title' }, title, sub), nav), body);
+    const setHead = nq => {
+      ico.replaceChildren(glossy(nq)); title.textContent = nq.label; sub.textContent = subText(nq);
+      const many = groupItems(nq.group).length > 1;
+      prev.hidden = next.hidden = !many;
+    };
+    const P = ChartPanel(body, { quote: q, size: 'sheet', key: 'sheet', head: false, onQuote: setHead });
+    nav.append(P.statusEl, prev, next, close);
+    setHead(q);
+    const stepTo = d => {
+      const L = groupItems(P.q.group);
+      if (L.length < 2) return;
+      const i = L.findIndex(x => x.symbol === P.q.symbol);
+      const nq = state.bySym.get(L[(i + d + L.length) % L.length].symbol);
+      if (nq) P.setQuote(nq);
+    };
+    SH = { P, trigger, go: nq => P.setQuote(nq), step: stepTo };
+    prev.addEventListener('click', () => stepTo(-1));
+    next.addEventListener('click', () => stepTo(1));
+    close.addEventListener('click', () => closeSheet());
+    wrap.hidden = false;
+    $('#panel').inert = true;
+    requestAnimationFrame(() => wrap.classList.add('on'));
+    if (!reduce.matches) {
+      box.animate([{ opacity: 0, transform: 'translateY(18px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: EASE });
+      enterView(box);
+    }
+    P.load(true);
+    close.focus({ preventScroll: true });
+  }
+  function closeSheet(instant) {
+    if (!SH) return;
+    const S0 = SH; SH = null;
+    S0.P.dispose();
+    const wrap = $('#sheet'), box = $('#sheet-box');
+    wrap.classList.remove('on');
+    $('#panel').inert = false;
+    const done = () => { if (SH || ED) return; box.getAnimations().forEach(a => a.cancel()); wrap.hidden = true; box.replaceChildren(); };
+    if (instant === true || reduce.matches) done();
+    else box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.98)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(done, done);
+    if (S0.trigger && S0.trigger.isConnected) S0.trigger.focus({ preventScroll: true });
+  }
+
+  /* ── Liste suivie : chercher, ajouter, retirer (même fenêtre que la fiche détail) ── */
+  async function api(path) {
+    const res = await fetch(path, { cache: 'no-store' });
+    let j = null;
+    try { j = await res.json(); } catch { /* corps illisible */ }
+    if (!res.ok || !j || typeof j.error === 'string') throw new Error((j && typeof j.error === 'string' && j.error) || t('http') + res.status);
+    return j;
+  }
+  let ED = null;
+  function openEditor(trigger) {
+    if (ED) return;
+    closeSheet(true);
+    const wrap = $('#sheet'), box = $('#sheet-box');
+    box.getAnimations().forEach(a => a.cancel());
+    box.replaceChildren();
+    box.classList.add('ed');
+    const sub = h('p');
+    const close = h('button', { type: 'button', class: 'icon-btn', 'aria-label': t('closeSheet'), title: t('closeKey') }, icon('close', 18));
+    const input = h('input', { class: 'ed-in', type: 'search', placeholder: t('edPlaceholder'), 'aria-label': t('edPlaceholder'), autocomplete: 'off', spellcheck: 'false' });
+    const results = h('div', { 'aria-live': 'polite' }), followed = h('div');
+    box.append(
+      h('header', { class: 'sh-head', 'data-anim': '' }, squareIcon('list', '#d8b4fe'), h('div', { class: 'sh-title' }, h('h2', { id: 'sh-title' }, t('watchlist')), sub), h('div', { class: 'sh-nav' }, close)),
+      h('div', { 'data-anim': '' }, input, results, followed));
+    const E = ED = { trigger, tok: 0, items: [], hits: null, timer: 0 };
+    const isFollowed = sym => E.items.some(i => i.symbol.toUpperCase() === String(sym).toUpperCase());
+    const refresh = () => { load(false); };
+
+    function drawFollowed() {
+      followed.replaceChildren();
+      const ids = [];
+      for (const i of E.items) if (!ids.includes(i.group)) ids.push(i.group);
+      ids.sort((a, b) => (KNOWN.indexOf(a) + 1 || 99) - (KNOWN.indexOf(b) + 1 || 99));
+      for (const id of ids) {
+        const items = E.items.filter(i => i.group === id);
+        followed.append(h('div', { class: 'ed-sec' }, groupName(id), h('span', null, String(items.length))));
+        for (const i of items) {
+          const rm = h('button', { type: 'button', class: 'btn-x', 'aria-label': t('edRemove', i.label), title: t('edRemove', i.label) }, icon('close', 14));
+          rm.addEventListener('click', async () => {
+            rm.disabled = true;
+            try { await api('api/watch?rm=' + encodeURIComponent(i.symbol)); toast(t('edRemoved', i.label)); await reload(); refresh(); }
+            catch (e) { rm.disabled = false; toast((e && e.message) || t('netErr')); }
+          });
+          followed.append(h('div', { class: 'ed-row' }, h('span', { class: 'ed-sym' }, i.symbol), h('div', { class: 'ed-name' }, h('b', null, i.label)), h('div', { class: 'ed-acts' }, rm)));
+        }
+      }
+    }
+    async function reload() {
+      try {
+        const w = await api('api/watchlist');
+        if (ED !== E) return;
+        E.items = Array.isArray(w.items) ? w.items : [];
+        sub.textContent = t('edSub', E.items.length, w.isDefault ? t('edDefault') : (w.path || ''));
+        drawFollowed();
+        if (E.hits) drawResults();
+      } catch (e) { sub.textContent = (e && e.message) || t('netErr'); }
+    }
+    function drawResults() {
+      results.replaceChildren();
+      if (!E.hits) return;
+      results.append(h('div', { class: 'ed-sec' }, t('edResults')));
+      if (!E.hits.length) { results.append(h('div', { class: 'ed-msg' }, t('edNone'))); return; }
+      const groups = [...new Set([...KNOWN, 'stocks', 'funds', 'forex', 'bonds', ...E.items.map(i => i.group)])];
+      for (const hit of E.hits.slice(0, 8)) {
+        const acts = h('div', { class: 'ed-acts' });
+        if (isFollowed(hit.symbol)) acts.append(h('span', { class: 'ed-tag' }, t('edFollowed')));
+        else {
+          const sel = h('select', { class: 'ed-sel', 'aria-label': t('edAuto') }, h('option', { value: '' }, t('edAuto')));
+          for (const g of groups) sel.append(h('option', { value: g }, groupName(g)));
+          const add = h('button', { type: 'button', class: 'btn-s' }, t('edAdd'));
+          add.addEventListener('click', async () => {
+            add.disabled = true;
+            try {
+              const r = await api('api/watch?add=' + encodeURIComponent(hit.symbol) + (sel.value ? '&group=' + encodeURIComponent(sel.value) : ''));
+              toast(t('edAdded', (r.instrument && r.instrument.label) || hit.symbol));
+              await reload(); refresh();
+            } catch (e) { add.disabled = false; toast((e && e.message) || t('netErr')); }
+          });
+          acts.append(sel, add);
+        }
+        results.append(h('div', { class: 'ed-row' },
+          h('span', { class: 'ed-sym' }, hit.symbol),
+          h('div', { class: 'ed-name' }, h('b', null, hit.name || hit.symbol), h('small', null, [hit.exchange, hit.country].filter(Boolean).join(' · '))),
+          acts));
+      }
+    }
+    function search() {
+      const q = input.value.trim(), tok = ++E.tok;
+      clearTimeout(E.timer);
+      if (q.length < 2) { E.hits = null; drawResults(); return; }
+      E.timer = setTimeout(async () => {
+        if (!E.hits) results.replaceChildren(h('div', { class: 'ed-msg' }, t('edSearching')));
+        try {
+          const r = await api('api/search?q=' + encodeURIComponent(q));
+          if (ED !== E || tok !== E.tok) return;
+          E.hits = Array.isArray(r.hits) ? r.hits.filter(x => x && x.symbol) : [];
+          drawResults();
+        } catch (e) {
+          if (ED !== E || tok !== E.tok) return;
+          E.hits = null;
+          results.replaceChildren(h('div', { class: 'ed-msg' }, (e && e.message) || t('netErr')));
+        }
+      }, 260);
+    }
+    input.addEventListener('input', search);
+    close.addEventListener('click', () => closeEditor());
+    wrap.hidden = false;
+    $('#panel').inert = true;
+    requestAnimationFrame(() => wrap.classList.add('on'));
+    if (!reduce.matches) {
+      box.animate([{ opacity: 0, transform: 'translateY(18px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: EASE });
+      enterView(box);
+    }
+    reload();
+    input.focus({ preventScroll: true });
+  }
+  function closeEditor(instant) {
+    if (!ED) return;
+    const E = ED; ED = null;
+    clearTimeout(E.timer);
+    const wrap = $('#sheet'), box = $('#sheet-box');
+    wrap.classList.remove('on');
+    $('#panel').inert = false;
+    const done = () => { if (ED || SH) return; box.getAnimations().forEach(a => a.cancel()); wrap.hidden = true; box.replaceChildren(); box.classList.remove('ed'); };
+    if (instant === true || reduce.matches) done();
+    else box.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.98)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(done, done);
+    if (E.trigger && E.trigger.isConnected) E.trigger.focus({ preventScroll: true });
+  }
+  $('#edit').addEventListener('click', () => openEditor($('#edit')));
+  $('#scrim').addEventListener('click', () => { closeSheet(); closeEditor(); });
+
+  /* ── Clavier ── */
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (SH || ED) {
+      if (e.key === 'Escape') { e.preventDefault(); closeSheet(); closeEditor(); }
+      else if (SH && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); SH.step(e.key === 'ArrowLeft' ? -1 : 1); }
+      else if (e.key === 'Tab') {
+        const f = $$('#sheet-box button:not([hidden]):not(:disabled), #sheet-box [tabindex="0"], #sheet-box input, #sheet-box select').filter(el => el.offsetParent);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      }
+      return;
+    }
+    if (/^[1-9]$/.test(e.key)) { const v = VIEWS[+e.key - 1]; if (v) location.hash = v; }
+    else if (e.key === 'r' || e.key === 'R') { forceRefresh(); }
+    else if (e.key === 'l' || e.key === 'L') { e.preventDefault(); openEditor($('#edit')); }
+  });
+
+  /* ── Données ── */
+  function showFatal(msg) {
+    const btn = h('button', { type: 'button', class: 'btn-s' }, t('retry'));
+    btn.addEventListener('click', () => load(true));
+    const box = () => h('div', { class: 'grid' }, h('div', { class: 'card fatal', 'data-anim': '' },
+      h('div', null, h('h2', null, t('unreachable')), h('p', null, msg || t('noService')), h('div', { style: 'margin-top:14px' }, btn))));
+    VIEWS.forEach((v, i) => { const el = $('#view-' + v); el.replaceChildren(i === 0 ? box() : box()); });
+    $('#upd-t').textContent = t('offline');
+  }
+  function apply(snap) {
+    state.snap = snap;
+    state.bySym = new Map();
+    for (const g of snap.groups) for (const q of g.items) if (q && q.symbol) state.bySym.set(q.symbol, q);
+    const sig = snap.groups.map(g => g.id + ':' + g.items.map(q => q.symbol).join(',')).join('|');
+    const rebuild = sig !== state.sig;
+    if (rebuild) {
+      state.sig = sig;
+      closeSheet(true);
+      panels.clear(); updaters.clear(); ro.disconnect();
+      syncTabs();
+      buildOverview(); buildTech(); buildCrypto(); buildCommo(); otherGroups().forEach(buildGroup); buildTicker();
+      state.newsSig = '';
+      // l'onglet affiché a pu disparaître, ou celui demandé au lancement vient d'apparaître
+      const hash = location.hash.slice(1);
+      setView(VIEWS.includes(hash) ? hash : VIEWS.includes(current) ? current : 'apercu');
+      placeIndicator(false);
+    }
+    for (const fn of [...updaters]) fn(state.bySym, !rebuild);
+    renderNews(snap.news, rebuild);
+    if (!rebuild) updateTicker();
+    updateHeader();
+    const view = $('#view-' + current);
+    if (rebuild) { onShow(view, true); enterView(view); }
+    else {
+      for (const P of panels) if (P.loaded && P.root.isConnected && P.root.offsetParent && (P.range === '1D' || P.range === '5D')) P.load(false, true);
+    }
+  }
+  let loading = false;
+  async function load(force) {
+    if (loading) return;
+    loading = true;
+    const btn = $('#refresh');
+    btn.classList.add('busy');
+    try {
+      const res = await fetch('api/snapshot' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      if (!res.ok) throw new Error(t('http') + res.status);
+      const snap = await res.json();
+      if (!snap || !Array.isArray(snap.groups)) throw new Error(t('badSnap'));
+      snap.news = Array.isArray(snap.news) ? snap.news : [];
+      state.lastOk = Date.now();
+      apply(snap);
+      if (force) toast(t('refreshed'));
+    } catch (e) {
+      if (!state.snap) showFatal(e && e.message);
+      else {
+        $('#upd').classList.add('stale');
+        $('#upd-t').textContent = t('offlineFrom') + fHM((state.snap.updated || 0) * 1000 || state.lastOk);
+        if (force) toast(t('refreshFailed'));
+      }
+    } finally {
+      loading = false;
+      btn.classList.remove('busy');
+    }
+  }
+  function forceRefresh() {
+    for (const k of [...chartCache.keys()]) if (/\|(1D|5D)$/.test(k)) chartCache.delete(k);
+    load(true);
+  }
+  $('#refresh').addEventListener('click', forceRefresh);
+  setInterval(() => { if (!document.hidden) load(false); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - state.lastOk > 30000) load(false); });
+  setInterval(() => { $$('[data-pub]').forEach(el => { el.textContent = ago(+el.dataset.pub); }); }, 60000);
+
+  /* ── Démarrage ── */
+  paintIcons();
+  show(location.hash.slice(1) || 'apercu', { instant: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeIndicator(false));
+  load(false);
+})();
+</script>
+</body>
+</html>

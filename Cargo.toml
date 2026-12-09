@@ -1,0 +1,26 @@
+[package]
+name = "marches-rs"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+description = "Native market dashboard for Linux (indices, stocks, crypto, commodities, news) with a CLI and status-bar output"
+repository = "https://github.com/PIWI10/marches-rs"
+readme = "README.md"
+keywords = ["finance", "stocks", "dashboard", "waybar", "gtk"]
+categories = ["command-line-utilities", "gui"]
+rust-version = "1.88"
+
+[dependencies]
+wry = { version = "0.57", features = ["devtools"] }
+tao = "0.37"
+ureq = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+roxmltree = "0.20"
+dirs = "6"
+anyhow = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

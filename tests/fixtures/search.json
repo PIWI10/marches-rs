@@ -1,0 +1,83 @@
+[
+ {
+  "TotalMatchAvailable": "8",
+  "TotalMatchReturned": "8",
+  "TotalPageAvailable": "",
+  "AppliedPageSize": "",
+  "CurrentPage": "",
+  "ResultGenTime": "Wed Dec 09 09:57:15 EST 2026",
+  "ServerInfo": "172-31-4-177-symbology-prod"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "US",
+  "exchangeName": "NASDAQ",
+  "issueId": "218647",
+  "symbolName": "NVDA",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "GB",
+  "exchangeName": "London Stock Exchange",
+  "issueId": "446280635",
+  "symbolName": "0R1I-GB",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "DE",
+  "exchangeName": "XETRA",
+  "issueId": "103356763",
+  "symbolName": "NVD-DE",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "DE",
+  "exchangeName": "Frankfurt Stock Exchange",
+  "issueId": "218641",
+  "symbolName": "NVD-FF",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "IT",
+  "exchangeName": "Milan Stock Exchange",
+  "issueId": "435066018",
+  "symbolName": "1NVDA-IT",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "CH",
+  "exchangeName": "Swiss Exchange",
+  "issueId": "80070712",
+  "symbolName": "NVDA-CH",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "CA",
+  "exchangeName": "Toronto Stock Exchange",
+  "issueId": "963014712",
+  "symbolName": "NVDA-CA",
+  "companyName": "NVIDIA Corporation"
+ },
+ {
+  "issuerId": "27095",
+  "issueType": "STOCK",
+  "countryCode": "BR",
+  "exchangeName": "Sao Paulo Stock Exchange",
+  "issueId": "531812832",
+  "symbolName": "NVDC3'-BR",
+  "companyName": "NVIDIA Corporation"
+ }
+]

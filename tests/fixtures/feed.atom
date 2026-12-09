@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example markets blog</title>
+  <link href="https://blog.example.org/"/>
+  <link rel="self" href="https://blog.example.org/feed.atom"/>
+  <updated>2026-12-09T15:00:00Z</updated>
+  <id>https://blog.example.org/</id>
+  <entry>
+    <title>Rates outlook for the new year</title>
+    <link rel="alternate" type="text/html" href="https://blog.example.org/2026/rates-outlook"/>
+    <link rel="enclosure" href="https://blog.example.org/audio/rates.mp3"/>
+    <id>https://blog.example.org/2026/rates-outlook</id>
+    <published>2026-12-09T15:00:00Z</published>
+    <updated>2026-12-09T16:30:00+01:00</updated>
+    <summary type="html">&lt;p&gt;Fixture summary with &lt;i&gt;escaped&lt;/i&gt; markup&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title type="html">Energy &amp;amp; metals weekly</title>
+    <link href="https://blog.example.org/2026/energy-metals"/>
+    <id>https://blog.example.org/2026/energy-metals</id>
+    <updated>2026-12-08T08:15:30.250Z</updated>
+    <content type="text">Fixture content used when there is no summary</content>
+  </entry>
+</feed>
