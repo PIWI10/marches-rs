@@ -264,6 +264,7 @@ Quotes come from public sources and are given for information only: this is not 
 
 <p align="center"><sub>
   <b>Rust apps</b>, from the same family:<br>
+  <a href="https://github.com/PIWI10/webapps-rs">webapps-rs</a> ·
   <a href="https://github.com/PIWI10/zapfast-glass">ZapFast Glass</a>
 </sub></p>
 <!-- vitrine:famille:fin -->
